@@ -1,0 +1,51 @@
+{
+  "name": "trellis-zero",
+  "version": "0.1.0",
+  "description": "Zero-Python, zero-embedding cross-host project context & structured DAG task harness for coding agents.",
+  "license": "0BSD",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/diggerdu/trellis-zero.git"
+  },
+  "homepage": "https://github.com/diggerdu/trellis-zero#readme",
+  "bugs": {
+    "url": "https://github.com/diggerdu/trellis-zero/issues"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "bin": {
+    "trellis-zero": "./dist/bin/trellis-zero.js",
+    "tro": "./dist/bin/trellis-zero.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node -e \"import('node:fs').then(fs => fs.chmodSync('dist/bin/trellis-zero.js', 0o755))\"",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "commander": "^12.1.0",
+    "jsonc-parser": "^3.3.1",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3",
+    "vitest": "^3.0.5"
+  }
+}
