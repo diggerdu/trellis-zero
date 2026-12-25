@@ -1,8 +1,8 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="docs/assets/hero-light.png" />
-    <img alt="trellis-zero (tro) — Cross-Host Project Context & DAG Task Harness Architecture" src="docs/assets/hero-dark.png" width="100%" />
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/logo-light.svg" />
+    <img alt="trellis-zero logo" src="docs/assets/logo-dark.svg" width="96" />
   </picture>
 </p>
 
@@ -18,6 +18,14 @@
   <img src="https://img.shields.io/badge/python-0%20required-10b981?style=flat-square" alt="Zero Python" />
   <img src="https://img.shields.io/badge/embeddings-0%20required-10b981?style=flat-square" alt="Zero Embeddings" />
   <img src="https://img.shields.io/badge/hosts-Pi%20%C2%B7%20Codex%20%C2%B7%20Claude%20Code-0284c7?style=flat-square" alt="Supported Hosts" />
+</p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/hero-light.png" />
+    <img alt="How trellis-zero works — .trellis/ store, deterministic task DAG, bounded L0 context, and write-time guard" src="docs/assets/hero-dark.png" width="100%" />
+  </picture>
 </p>
 
 > *"Agents are ephemeral; projects are continuous."*  

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 200 200">
+  <defs>
+    <linearGradient id="ue2cc58f9d7-linear-gradient-1" x1="14" y1="14" x2="186" y2="186" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#f2fdf9"/>
+      <stop offset="1" stop-color="#dcf5ec"/>
+    </linearGradient>
+    <linearGradient id="ue2cc58f9d7-linear-gradient-2" x1="14" y1="14" x2="186" y2="186" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#059669"/>
+      <stop offset="1" stop-color="#0f766e"/>
+    </linearGradient>
+    <radialGradient id="ue2cc58f9d7-radial-gradient-1" cx="100" cy="75" r="74" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#10b981"/>
+      <stop offset="1" stop-color="#10b981" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ue2cc58f9d7-linear-gradient-3" x1="66" y1="66" x2="134" y2="134" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#047857"/>
+      <stop offset="1" stop-color="#10b981"/>
+    </linearGradient>
+  </defs>
+  <title>trellis-zero logo (light)</title>
+  <desc>Geometric trellis lattice + zero ring + DAG nodes emblem for trellis-zero.</desc>
+  <g id="ue2cc58f9d7-Layer_1" data-name="Layer 1">
+  </g>
+  <g id="ue2cc58f9d7-_01_-_Emblem_base" data-name="01 - Emblem base">
+    <path id="ue2cc58f9d7-Squircle_frame" data-name="Squircle frame" d="M56 14 L144 14 C167.2 14 186 32.8 186 56 L186 144 C186 167.2 167.2 186 144 186 L56 186 C32.8 186 14 167.2 14 144 L14 56 C14 32.8 32.8 14 56 14 Z" fill="url(#ue2cc58f9d7-linear-gradient-1)" stroke="url(#ue2cc58f9d7-linear-gradient-2)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <ellipse id="ue2cc58f9d7-Inner_sheen" data-name="Inner sheen" cx="100" cy="75" rx="74" ry="55" fill="url(#ue2cc58f9d7-radial-gradient-1)" opacity="0.1"/>
+  </g>
+  <g id="ue2cc58f9d7-_02_-_Trellis_lattice" data-name="02 - Trellis lattice">
+    <line id="ue2cc58f9d7-Lattice_V1" data-name="Lattice V1" x1="68" y1="38" x2="68" y2="162" fill="none" stroke="#059669" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity="0.42"/>
+    <line id="ue2cc58f9d7-Lattice_V2" data-name="Lattice V2" x1="132" y1="38" x2="132" y2="162" fill="none" stroke="#059669" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity="0.42"/>
+    <line id="ue2cc58f9d7-Lattice_H1" data-name="Lattice H1" x1="38" y1="68" x2="162" y2="68" fill="none" stroke="#059669" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity="0.42"/>
+    <line id="ue2cc58f9d7-Lattice_H2" data-name="Lattice H2" x1="38" y1="132" x2="162" y2="132" fill="none" stroke="#059669" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity="0.42"/>
+    <circle id="ue2cc58f9d7-Minor_node_TR" data-name="Minor node TR" cx="132" cy="68" r="4.5" fill="#059669" opacity="0.75"/>
+    <circle id="ue2cc58f9d7-Minor_node_BL" data-name="Minor node BL" cx="68" cy="132" r="4.5" fill="#059669" opacity="0.75"/>
+  </g>
+  <g id="ue2cc58f9d7-_03_-_Zero_ring_and_DAG_nodes" data-name="03 - Zero ring and DAG nodes">
+    <circle id="ue2cc58f9d7-Zero_ring" data-name="Zero ring" cx="100" cy="100" r="34" fill="#e8faf3" stroke="url(#ue2cc58f9d7-linear-gradient-3)" stroke-width="10.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle id="ue2cc58f9d7-DAG_node_TL_halo" data-name="DAG node TL halo" cx="68" cy="68" r="15" fill="#047857" opacity="0.18"/>
+    <circle id="ue2cc58f9d7-DAG_node_TL" data-name="DAG node TL" cx="68" cy="68" r="9" fill="#047857" stroke="#e8faf3" stroke-width="2.5" stroke-miterlimit="10"/>
+    <circle id="ue2cc58f9d7-DAG_node_BR_halo" data-name="DAG node BR halo" cx="132" cy="132" r="15" fill="#10b981" opacity="0.18"/>
+    <circle id="ue2cc58f9d7-DAG_node_BR" data-name="DAG node BR" cx="132" cy="132" r="9" fill="#10b981" stroke="#e8faf3" stroke-width="2.5" stroke-miterlimit="10"/>
+  </g>
+</svg>

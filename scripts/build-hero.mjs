@@ -8,63 +8,63 @@ const repoRoot = path.resolve(__dirname, "..");
 const outDir = path.join(repoRoot, "docs", "assets");
 const cli = process.env.VECTORCRAFT_CLI || "vectorcraft-cli";
 
-const W = 1600;
-const H = 920;
-
 const SANS = "IBM Plex Sans";
 const MONO = "JetBrains Mono";
 
 const THEMES = {
   dark: {
-    bgStart: "#0A0F16",
-    bgEnd: "#101826",
+    bgStart: "#0B111A",
+    bgEnd: "#101927",
     gridLine: "#1E2D40",
-    gridOpacity: 30,
-    cardBg: "#121B27",
-    cardBgAlt: "#0F1722",
-    cardFocalBg: "#131F2D",
+    gridOpacity: 24,
+    cardBg: "#121B28",
+    cardFocalBg: "#13202E",
     wellBg: "#0B111A",
     border: "#223246",
-    borderStrong: "#2E435E",
+    borderStrong: "#314863",
     emerald: "#10B981",
     emeraldBright: "#34D399",
-    emeraldBg: "#0D2B24",
-    emeraldBorder: "#1B6B56",
+    emeraldMint: "#6EE7B7",
+    emeraldBg: "#0C2922",
+    emeraldBorder: "#1A6854",
     sky: "#38BDF8",
-    skyBg: "#0E2538",
+    skyBg: "#0D2436",
     skyBorder: "#1D4E73",
     amber: "#F59E0B",
-    amberBg: "#2C200B",
+    amberBg: "#2B1F0A",
     amberBorder: "#785111",
     rose: "#FB7185",
     roseBg: "#2D131C",
     roseBorder: "#7D263C",
-    violet: "#A78BFA",
-    violetBg: "#1F1835",
-    violetBorder: "#4F3B8A",
     ink: "#F1F5F9",
     secondary: "#94A3B8",
     muted: "#64748B",
     divider: "#1E2C3E",
-    pillBg: "#132030",
-    pillBorder: "#263A52",
-    footerBg: "#0D141E",
-    pngBg: "#0A0F16",
-    glowOpacity: 14,
+    pngBg: "#0B111A",
+    glowOpacity: 15,
+    logoGradStart: "#0D2621",
+    logoGradEnd: "#071319",
+    logoRimStart: "#34D399",
+    logoRimEnd: "#0D9488",
+    logoRingStart: "#6EE7B7",
+    logoRingEnd: "#10B981",
+    logoLattice: "#10B981",
+    logoLatticeOpacity: 52,
+    logoRingFill: "#0A1D1C",
   },
   light: {
     bgStart: "#F8FAFC",
     bgEnd: "#EEF4F8",
     gridLine: "#CBD5E1",
-    gridOpacity: 32,
+    gridOpacity: 30,
     cardBg: "#FFFFFF",
-    cardBgAlt: "#F8FAFC",
     cardFocalBg: "#FFFFFF",
     wellBg: "#F1F5F9",
     border: "#CBD5E1",
     borderStrong: "#94A3B8",
     emerald: "#059669",
     emeraldBright: "#047857",
+    emeraldMint: "#10B981",
     emeraldBg: "#ECFDF5",
     emeraldBorder: "#6EE7B7",
     sky: "#0284C7",
@@ -72,36 +72,220 @@ const THEMES = {
     skyBorder: "#7DD3FC",
     amber: "#D97706",
     amberBg: "#FEF3C7",
-    amberBorder: "#FCD34D",
+    amberBorder: "#F59E0B",
     rose: "#E11D48",
     roseBg: "#FFE4E6",
     roseBorder: "#FDA4AF",
-    violet: "#7C3AED",
-    violetBg: "#EDE9FE",
-    violetBorder: "#C4B5FD",
     ink: "#0F172A",
     secondary: "#475569",
     muted: "#64748B",
     divider: "#CBD5E1",
-    pillBg: "#FFFFFF",
-    pillBorder: "#CBD5E1",
-    footerBg: "#F1F5F9",
     pngBg: "#F8FAFC",
-    glowOpacity: 9,
+    glowOpacity: 8,
+    logoGradStart: "#F2FDF9",
+    logoGradEnd: "#DCF5EC",
+    logoRimStart: "#059669",
+    logoRimEnd: "#0F766E",
+    logoRingStart: "#047857",
+    logoRingEnd: "#10B981",
+    logoLattice: "#059669",
+    logoLatticeOpacity: 42,
+    logoRingFill: "#E8FAF3",
   },
 };
 
-function buildHero(themeName) {
+function runVectorCraft(steps, label) {
+  const run = spawnSync(cli, ["run", "--commands", "-"], {
+    input: JSON.stringify(steps),
+    encoding: "utf8",
+    maxBuffer: 64 * 1024 * 1024,
+    env: { ...process.env, VECTORCRAFT_NO_PREFS: "1" },
+  });
+  if (run.status !== 0) {
+    console.error(`[${label}] vectorcraft-cli failed (exit ${run.status}):`);
+    console.error(run.stderr || run.error?.message);
+    process.exit(1);
+  }
+  return (run.stdout || "")
+    .trim()
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => JSON.parse(line));
+}
+
+function buildLogo(themeName) {
   const c = THEMES[themeName];
   const steps = [];
-  const expectedContainers = new Map(); // textName -> { x, y, width, height }
+  const cmd = (command, params = {}) => {
+    const idx = steps.length;
+    steps.push({ command, params });
+    return `$${idx}.id`;
+  };
+  const setName = (id, name) => cmd("object.setProps", { id, name });
+  const setOpacity = (id, opacity) => cmd("object.setProps", { id, opacity });
+
+  const S = 200;
+  cmd("file.new", {
+    name: `trellis-zero-logo-${themeName}`,
+    width: S,
+    height: S,
+    units: "Points",
+    backgroundContents: "transparent",
+    colorMode: "rgb",
+  });
+  cmd("file.info", {
+    title: `trellis-zero logo (${themeName})`,
+    author: "diggerdu/trellis-zero",
+    description: "Geometric trellis lattice + zero ring + DAG nodes emblem for trellis-zero.",
+  });
+
+  cmd("layer.new", { name: "01 - Emblem base" });
+  const frame = cmd("shape.rectangle", { x: 14, y: 14, width: 172, height: 172, radius: 42 });
+  cmd("paint.setFill", {
+    id: frame,
+    gradient: {
+      kind: "linear",
+      start: [14, 14],
+      end: [186, 186],
+      stops: [
+        { offset: 0, color: c.logoGradStart },
+        { offset: 1, color: c.logoGradEnd },
+      ],
+    },
+  });
+  cmd("paint.setStroke", {
+    id: frame,
+    gradient: {
+      kind: "linear",
+      start: [14, 14],
+      end: [186, 186],
+      stops: [
+        { offset: 0, color: c.logoRimStart },
+        { offset: 1, color: c.logoRimEnd },
+      ],
+    },
+  });
+  cmd("stroke.set", { id: frame, weight: 4, cap: "round", join: "round" });
+  setName(frame, "Squircle frame");
+
+  // Subtle internal top sheen
+  const sheen = cmd("shape.ellipse", { x: 26, y: 20, width: 148, height: 110 });
+  cmd("paint.setFill", {
+    id: sheen,
+    gradient: {
+      kind: "radial",
+      stops: [
+        { offset: 0, color: c.emeraldMint, opacity: 1 },
+        { offset: 1, color: c.emeraldMint, opacity: 0 },
+      ],
+    },
+  });
+  cmd("paint.setStroke", { id: sheen, none: true });
+  setOpacity(sheen, themeName === "dark" ? 13 : 10);
+  setName(sheen, "Inner sheen");
+
+  cmd("layer.new", { name: "02 - Trellis lattice" });
+  const latticeBars = [
+    ["Lattice V1", "M68 38 L68 162"],
+    ["Lattice V2", "M132 38 L132 162"],
+    ["Lattice H1", "M38 68 L162 68"],
+    ["Lattice H2", "M38 132 L162 132"],
+  ];
+  for (const [label, d] of latticeBars) {
+    const id = cmd("path.create", { d });
+    cmd("paint.setFill", { id, none: true });
+    cmd("paint.setStroke", { id, color: c.logoLattice });
+    cmd("stroke.set", { id, weight: 5, cap: "round", join: "round" });
+    setOpacity(id, c.logoLatticeOpacity);
+    setName(id, label);
+  }
+
+  // Subtle secondary intersection dots (TR & BL)
+  for (const [label, cx, cy] of [
+    ["Minor node TR", 132, 68],
+    ["Minor node BL", 68, 132],
+  ]) {
+    const dId = cmd("shape.ellipse", { x: cx - 4.5, y: cy - 4.5, width: 9, height: 9 });
+    cmd("paint.setFill", { id: dId, color: c.logoLattice });
+    cmd("paint.setStroke", { id: dId, none: true });
+    setOpacity(dId, 75);
+    setName(dId, label);
+  }
+
+  cmd("layer.new", { name: "03 - Zero ring and DAG nodes" });
+  // Center Zero ring (opaque center knocks out lattice crossings cleanly)
+  const zeroRing = cmd("shape.ellipse", { x: 66, y: 66, width: 68, height: 68 });
+  cmd("paint.setFill", { id: zeroRing, color: c.logoRingFill });
+  cmd("paint.setStroke", {
+    id: zeroRing,
+    gradient: {
+      kind: "linear",
+      start: [66, 66],
+      end: [134, 134],
+      stops: [
+        { offset: 0, color: c.logoRingStart },
+        { offset: 1, color: c.logoRingEnd },
+      ],
+    },
+  });
+  cmd("stroke.set", { id: zeroRing, weight: 10.5, cap: "round", join: "round" });
+  setName(zeroRing, "Zero ring");
+
+  // Two signature active DAG nodes at TL (68, 68) and BR (132, 132) with soft outer halos
+  for (const [label, cx, cy, col] of [
+    ["DAG node TL", 68, 68, c.emeraldBright],
+    ["DAG node BR", 132, 132, c.emeraldMint],
+  ]) {
+    const halo = cmd("shape.ellipse", { x: cx - 15, y: cy - 15, width: 30, height: 30 });
+    cmd("paint.setFill", { id: halo, color: col });
+    cmd("paint.setStroke", { id: halo, none: true });
+    setOpacity(halo, themeName === "dark" ? 24 : 18);
+    setName(halo, `${label} halo`);
+
+    const node = cmd("shape.ellipse", { x: cx - 9, y: cy - 9, width: 18, height: 18 });
+    cmd("paint.setFill", { id: node, color: col });
+    cmd("paint.setStroke", { id: node, color: c.logoRingFill });
+    cmd("stroke.set", { id: node, weight: 2.5 });
+    setName(node, label);
+  }
+
+  fs.mkdirSync(outDir, { recursive: true });
+  const stem = path.join(outDir, `logo-${themeName}`);
+  cmd("document.save", { path: `${stem}.vectorcraft`, compress: false });
+  cmd("document.export", {
+    path: `${stem}.svg`,
+    includeArtboardFill: false,
+    svg: { objectIds: "unique", decimals: 2, responsive: true },
+  });
+  cmd("document.export", {
+    path: `${stem}.png`,
+    ppi: 216,
+    antiAlias: "art",
+    background: "transparent",
+  });
+
+  runVectorCraft(steps, `logo-${themeName}`);
+  console.log(
+    JSON.stringify({
+      asset: `logo-${themeName}`,
+      svgKb: +(fs.statSync(`${stem}.svg`).size / 1024).toFixed(1),
+      pngKb: +(fs.statSync(`${stem}.png`).size / 1024).toFixed(1),
+    }),
+  );
+}
+
+function buildHero(themeName) {
+  const c = THEMES[themeName];
+  const W = 1440;
+  const H = 680;
+  const steps = [];
+  const expectedContainers = new Map();
 
   const cmd = (command, params = {}) => {
     const idx = steps.length;
     steps.push({ command, params });
     return `$${idx}.id`;
   };
-
   const layer = (name) => cmd("layer.new", { name });
   const setName = (id, name) => cmd("object.setProps", { id, name });
   const setOpacity = (id, opacity) => cmd("object.setProps", { id, opacity });
@@ -128,7 +312,7 @@ function buildHero(themeName) {
     return id;
   };
 
-  const linePath = (name, d, stroke, weight = 1.6, options = {}) => {
+  const linePath = (name, d, stroke, weight = 1.8, options = {}) => {
     const id = cmd("path.create", { d });
     cmd("paint.setFill", { id, none: true });
     cmd("paint.setStroke", { id, color: stroke });
@@ -173,11 +357,11 @@ function buildHero(themeName) {
     return id;
   };
 
-  const badge = (name, label, x, y, width, height, bg, border, fg, fontSize = 11, dotColor = null) => {
+  const badge = (name, label, x, y, width, height, bg, border, fg, fontSize = 11.5, dotColor = null) => {
     rect(`${name} bg`, x, y, width, height, bg, border, 1, height / 2);
     if (dotColor) {
-      circle(`${name} dot`, x + 13, y + height / 2, 3, dotColor);
-      text(`${name} text`, label, x + 22, y + height / 2 + fontSize * 0.35, fontSize, fg, {
+      circle(`${name} dot`, x + 13, y + height / 2, 3.2, dotColor);
+      text(`${name} text`, label, x + 23, y + height / 2 + fontSize * 0.35, fontSize, fg, {
         font: MONO,
         style: "Bold",
         justify: "left",
@@ -193,7 +377,6 @@ function buildHero(themeName) {
     }
   };
 
-  // Document setup
   cmd("file.new", {
     name: `trellis-zero-hero-${themeName}`,
     width: W,
@@ -203,17 +386,16 @@ function buildHero(themeName) {
     colorMode: "rgb",
   });
   cmd("file.info", {
-    title: "trellis-zero — Cross-Host Project Context & DAG Task Harness",
+    title: "How trellis-zero Works — .trellis/ Store, Deterministic DAG, Bounded L0 Context",
     author: "diggerdu/trellis-zero",
     description:
-      "Architecture overview of trellis-zero (tro): zero-Python, zero-embedding cross-host project context, task-level DAG scheduling, write-time context caps, and multi-agent concurrency safety under .trellis/.",
-    keywords: ["trellis-zero", "coding-agent", "harness", "DAG", "TypeScript", "Pi", "Codex", "Claude Code"],
+      "Focused architecture overview of trellis-zero: .trellis/ single source of truth, deterministic task-level DAG with evidence-gated unblock, bounded L0 context for any fresh agent, and write-time concurrency & cap pipeline.",
   });
 
   // =========================================================================
-  // LAYER 01: Background Canvas, Precision Grid & Ambient Radial Glows
+  // LAYER 01: Clean Gradient Canvas + Precision Grid + Focal Emerald Glow
   // =========================================================================
-  layer("01 - Background and architectural grid");
+  layer("01 - Canvas and ambient lighting");
 
   const bgId = cmd("shape.rectangle", { x: 0, y: 0, width: W, height: H, radius: 0 });
   cmd("paint.setFill", {
@@ -229,7 +411,7 @@ function buildHero(themeName) {
     },
   });
   cmd("paint.setStroke", { id: bgId, none: true });
-  setName(bgId, "Canvas gradient");
+  setName(bgId, "Background gradient");
 
   const gridPaths = [];
   for (let gx = 40; gx < W; gx += 80) gridPaths.push(`M${gx} 0 L${gx} ${H}`);
@@ -239,11 +421,12 @@ function buildHero(themeName) {
   cmd("paint.setStroke", { id: gridId, color: c.gridLine });
   cmd("stroke.set", { id: gridId, weight: 0.7 });
   setOpacity(gridId, c.gridOpacity);
-  setName(gridId, "Architectural grid");
+  setName(gridId, "Subtle grid");
 
-  const glow1 = cmd("shape.ellipse", { x: 460, y: 80, width: 680, height: 520 });
+  // Focal glow behind the central Task DAG card
+  const glow = cmd("shape.ellipse", { x: 370, y: 60, width: 680, height: 480 });
   cmd("paint.setFill", {
-    id: glow1,
+    id: glow,
     gradient: {
       kind: "radial",
       stops: [
@@ -252,422 +435,294 @@ function buildHero(themeName) {
       ],
     },
   });
-  cmd("paint.setStroke", { id: glow1, none: true });
-  setOpacity(glow1, c.glowOpacity);
-  setName(glow1, "Emerald focal glow");
+  cmd("paint.setStroke", { id: glow, none: true });
+  setOpacity(glow, c.glowOpacity);
+  setName(glow, "Center focal glow");
 
-  const glow2 = cmd("shape.ellipse", { x: -120, y: 200, width: 520, height: 420 });
-  cmd("paint.setFill", {
-    id: glow2,
-    gradient: {
-      kind: "radial",
-      stops: [
-        { offset: 0, color: c.sky, opacity: 1 },
-        { offset: 1, color: c.sky, opacity: 0 },
-      ],
-    },
-  });
-  cmd("paint.setStroke", { id: glow2, none: true });
-  setOpacity(glow2, Math.max(5, c.glowOpacity - 4));
-  setName(glow2, "Sky host glow");
-
-  rect("Outer frame border", 12, 12, W - 24, H - 24, "none", c.border, 1.2, 16);
+  rect("Outer frame", 12, 12, W - 24, H - 24, "none", c.border, 1.2, 16);
 
   // =========================================================================
-  // LAYER 02: Header — Brand Monogram, Logotype, Tagline, Zero-Constraint Pills
+  // LAYER 02: Crisp Minimal Framing Header (no duplicate logo/title)
   // =========================================================================
-  layer("02 - Header and brand identity");
+  layer("02 - Section framing header");
 
-  const lx = 48;
-  const ly = 42;
-  const ls = 58;
-  rect("Logo frame", lx, ly, ls, ls, c.emeraldBg, c.emerald, 1.8, 14);
-  linePath("Logo trellis v1", `M${lx + 20} ${ly + 11} L${lx + 20} ${ly + 47}`, c.emerald, 1.6, { opacity: 65 });
-  linePath("Logo trellis v2", `M${lx + 38} ${ly + 11} L${lx + 38} ${ly + 47}`, c.emerald, 1.6, { opacity: 65 });
-  linePath("Logo trellis h1", `M${lx + 11} ${ly + 20} L${lx + 47} ${ly + 20}`, c.emerald, 1.6, { opacity: 65 });
-  linePath("Logo trellis h2", `M${lx + 11} ${ly + 38} L${lx + 47} ${ly + 38}`, c.emerald, 1.6, { opacity: 65 });
-  circle("Logo zero ring", lx + 29, ly + 29, 11.5, c.emeraldBg, c.emeraldBright, 2.8);
-  circle("Logo node TL", lx + 20, ly + 20, 3.2, c.emeraldBright);
-  circle("Logo node BR", lx + 38, ly + 38, 3.2, c.emeraldBright);
-
-  text("Wordmark", "trellis-zero", 122, 74, 34, c.ink, { font: SANS, style: "Bold", tracking: -20 });
-  badge("CLI badge", "CLI: tro", 332, 48, 88, 26, c.emeraldBg, c.emeraldBorder, c.emeraldBright, 12);
-  badge("Stack badge", "Pure TypeScript · MIT", 430, 48, 184, 26, c.pillBg, c.pillBorder, c.secondary, 11.2);
-
-  text("Tagline", "Agents are ephemeral. Projects are continuous.", 122, 102, 16, c.emeraldBright, {
-    font: SANS,
+  text("Kicker", "ARCHITECTURE  ·  AGENT-AGNOSTIC CONTINUITY LOOP", 44, 52, 12, c.emeraldBright, {
+    font: MONO,
     style: "Bold",
+    tracking: 65,
   });
   text(
-    "Subtitle",
-    "Cross-host project context, task-level DAG scheduling & write-time context caps under .trellis/",
-    488,
-    102,
-    14.5,
-    c.secondary,
+    "Headline",
+    "Structured facts in .trellis/  →  Deterministic DAG  →  Bounded L0 context",
+    44,
+    84,
+    22,
+    c.ink,
+    { font: SANS, style: "Bold", tracking: -10 },
   );
 
-  const pills = [
-    { label: "0 Python", bg: c.emeraldBg, border: c.emeraldBorder, fg: c.emeraldBright, w: 96 },
-    { label: "0 Embeddings", bg: c.emeraldBg, border: c.emeraldBorder, fg: c.emeraldBright, w: 126 },
-    { label: "0 Daemon", bg: c.emeraldBg, border: c.emeraldBorder, fg: c.emeraldBright, w: 98 },
-    { label: "≤ 4 KiB JSON", bg: c.skyBg, border: c.skyBorder, fg: c.sky, w: 124 },
+  // Just 3 high-signal constraint pills on the top right
+  const topPills = [
+    { label: "0 Python", w: 94, bg: c.emeraldBg, border: c.emeraldBorder, fg: c.emeraldBright },
+    { label: "0 Embeddings", w: 126, bg: c.emeraldBg, border: c.emeraldBorder, fg: c.emeraldBright },
+    { label: "≤ 4 KiB JSON", w: 122, bg: c.skyBg, border: c.skyBorder, fg: c.sky },
   ];
-  let px = W - 48;
-  for (let i = pills.length - 1; i >= 0; i--) {
-    const p = pills[i];
+  let px = W - 44;
+  for (let i = topPills.length - 1; i >= 0; i--) {
+    const p = topPills[i];
     px -= p.w;
-    badge(`Zero pill ${i}`, p.label, px, 48, p.w, 28, p.bg, p.border, p.fg, 11.8);
+    badge(`Top pill ${i}`, p.label, px, 56, p.w, 28, p.bg, p.border, p.fg, 11.8);
     px -= 10;
   }
 
-  linePath("Header divider", `M48 126 L${W - 48} 126`, c.divider, 1.2);
+  linePath("Header rule", `M44 106 L${W - 44} 106`, c.divider, 1.1);
 
   // =========================================================================
-  // LAYER 03: Inter-Column Connectors
+  // LAYER 03: Primary Loop Connectors (drawn beneath cards)
   // =========================================================================
-  layer("03 - Architecture flow connectors");
+  layer("03 - Main flow and return loop connectors");
 
-  linePath("Flow Pi to Core", "M404 265 L462 265", c.sky, 2.2, { arrow: true });
-  linePath("Flow Codex to Core", "M404 399 L462 399", c.sky, 2.2, { arrow: true });
-  linePath("Flow Claude to Core", "M404 533 L462 533", c.sky, 2.2, { arrow: true });
-  linePath("Flow CLI to Core", "M404 686 L462 686", c.emerald, 2.2, { arrow: true });
+  // Card 1 (right x=336) -> Card 2 (left x=392)
+  linePath("Flow 1 to 2", "M336 318 L388 318", c.emeraldBright, 2.4, { arrow: true });
+  text("Flow 1-2 label", "facts", 362, 308, 10.5, c.muted, { font: MONO, justify: "center" });
 
-  linePath("Flow Core to Storage read", "M1170 306 L1116 306", c.emeraldBright, 2.2, { arrow: true });
-  linePath("Flow Core to Storage write", "M1114 352 L1170 352", c.emerald, 2.2, { arrow: true });
-  text("Connector read label", "L0 read", 1143, 297, 10.5, c.emeraldBright, {
+  // Card 2 (right x=1024) -> Card 3 (left x=1080)
+  linePath("Flow 2 to 3", "M1024 318 L1076 318", c.emeraldBright, 2.4, { arrow: true });
+  text("Flow 2-3 label", "L0 view", 1050, 308, 10.5, c.emeraldBright, { font: MONO, style: "Bold", justify: "center" });
+
+  // Closed Write-Back Loop: Card 3 bottom (x=1238, y=506) -> Write Pipeline bar -> Card 1 bottom (x=190, y=510)
+  linePath(
+    "Return loop right",
+    "M1238 506 L1238 578 Q1238 594 1222 594 L1182 594",
+    c.sky,
+    2.2,
+    { arrow: true },
+  );
+  linePath(
+    "Return loop left",
+    "M264 594 L206 594 Q190 594 190 578 L190 510",
+    c.emeraldBright,
+    2.2,
+    { arrow: true },
+  );
+  text("Return right label", "CLI write", 1252, 552, 11, c.sky, { font: MONO, style: "Bold" });
+  text("Return left label", "atomic commit", 178, 552, 11, c.emeraldBright, {
+    font: MONO,
+    style: "Bold",
+    justify: "right",
+  });
+
+  // =========================================================================
+  // LAYER 04: Stage 01 — .trellis/ Single Source of Truth (x=44..336, w=292)
+  // =========================================================================
+  layer("04 - Stage 01 Source of Truth");
+
+  const c1 = { x: 44, y: 128, width: 292, height: 378 };
+  rect("Stage 1 card", c1.x, c1.y, c1.width, c1.height, c.cardBg, c.border, 1.3, 14);
+  text("Stage 1 num", "01  SINGLE SOURCE", 64, 156, 11.5, c.emeraldBright, {
+    font: MONO,
+    style: "Bold",
+    tracking: 50,
+    box: c1,
+  });
+  text("Stage 1 title", ".trellis/ Workspace", 64, 184, 19, c.ink, { style: "Bold", box: c1 });
+  text("Stage 1 sub", "Strict JSON + free Markdown in Git", 64, 206, 13, c.muted, { box: c1 });
+
+  // 3 clean, roomy sub-cards
+  const s1a = { x: 64, y: 226, width: 252, height: 82 };
+  rect("Store JSON box", s1a.x, s1a.y, s1a.width, s1a.height, c.wellBg, c.emeraldBorder, 1.2, 10);
+  text("Store JSON title", "task.json · project.json", 78, 252, 13, c.emeraldBright, { font: MONO, style: "Bold", box: s1a });
+  text("Store JSON l1", "CLI-managed · ≤ 4 KiB / ≤ 2 KiB", 78, 274, 12, c.ink, { box: s1a });
+  text("Store JSON l2", "Short-hash IDs · strict schema", 78, 294, 11.5, c.muted, { box: s1a });
+
+  const s1b = { x: 64, y: 322, width: 252, height: 82 };
+  rect("Store MD box", s1b.x, s1b.y, s1b.width, s1b.height, c.wellBg, c.border, 1.1, 10);
+  text("Store MD title", "plan.md · spec/ · research/", 78, 348, 13, c.sky, { font: MONO, style: "Bold", box: s1b });
+  text("Store MD l1", "Free-form prose & receipts", 78, 370, 12, c.ink, { box: s1b });
+  text("Store MD l2", "Local BM25 + CJK recall on demand", 78, 390, 11.5, c.muted, { box: s1b });
+
+  const s1c = { x: 64, y: 418, width: 252, height: 68 };
+  rect("Store RT box", s1c.x, s1c.y, s1c.width, s1c.height, c.wellBg, c.border, 1, 10, [5, 4]);
+  text("Store RT title", ".runtime/  (gitignored)", 78, 444, 12.5, c.secondary, { font: MONO, style: "Bold", box: s1c });
+  text("Store RT l1", "write.lock · state-rev · sessions", 78, 467, 11.5, c.muted, { font: MONO, box: s1c });
+
+  // =========================================================================
+  // LAYER 05: Stage 02 — HERO FOCAL: Deterministic Task DAG (x=392..1024, w=632)
+  // =========================================================================
+  layer("05 - Stage 02 Deterministic Task DAG");
+
+  const c2 = { x: 392, y: 128, width: 632, height: 378 };
+  rect("Stage 2 card", c2.x, c2.y, c2.width, c2.height, c.cardFocalBg, c.emerald, 2, 14);
+  text("Stage 2 num", "02  CORE ENGINE", 418, 156, 11.5, c.emeraldBright, {
+    font: MONO,
+    style: "Bold",
+    tracking: 50,
+    box: c2,
+  });
+  text("Stage 2 title", "Deterministic Task DAG & Evidence Gate", 418, 184, 19.5, c.ink, { style: "Bold", box: c2 });
+  badge("Stage 2 pill", "Derived · 0 LLM", 872, 158, 128, 24, c.emeraldBg, c.emeraldBorder, c.emeraldBright, 11);
+  text("Stage 2 sub", "Only facts are persisted — ready, blocked & unblock paths compute on read", 418, 206, 13, c.secondary, {
+    box: c2,
+  });
+
+  const dagWell = { x: 416, y: 224, width: 584, height: 262 };
+  rect("DAG well", dagWell.x, dagWell.y, dagWell.width, dagWell.height, c.wellBg, c.border, 1, 12);
+
+  // DAG Edges (clean 96px channel between left nodes x=662 and right nodes x=758)
+  linePath("DAG edge csv->ana", "M662 293 L754 293", c.emeraldBright, 2.5, { arrow: true });
+  linePath("DAG edge csv->rep", "M662 312 C712 312 710 400 754 400", c.emerald, 1.8, { arrow: true, opacity: 65 });
+  linePath("DAG edge json->rep", "M662 422 L754 422", c.rose, 2.5, { arrow: true, dash: [6, 4] });
+
+  text("DAG lbl unlock", "unlocked", 708, 282, 11, c.emeraldBright, {
     font: MONO,
     style: "Bold",
     justify: "center",
+    box: dagWell,
   });
-  text("Connector write label", "locked", 1143, 371, 10.5, c.secondary, {
+  text("DAG lbl block", "blocking", 708, 444, 11, c.rose, {
     font: MONO,
-    style: "Regular",
+    style: "Bold",
     justify: "center",
+    box: dagWell,
   });
 
-  linePath("Flow Core to Deja", "M1114 598 L1170 598", c.violet, 1.8, { arrow: true, dash: [5, 4] });
-  linePath("Flow Migrate to Core", "M1170 708 L1116 708", c.amber, 1.8, { arrow: true, dash: [5, 4] });
+  // 4 spacious, high-contrast DAG Nodes
+  const nCsv = { x: 438, y: 244, width: 224, height: 98 };
+  rect("Node CSV", nCsv.x, nCsv.y, nCsv.width, nCsv.height, c.cardBg, c.emerald, 1.6, 10);
+  text("Node CSV id", "t-a3f8c1", 454, 270, 12, c.emeraldBright, { font: MONO, style: "Bold", box: nCsv });
+  badge("Node CSV st", "DONE", 582, 253, 66, 22, c.emeraldBg, c.emeraldBorder, c.emeraldBright, 10.5, c.emeraldBright);
+  text("Node CSV title", "CSV Export", 454, 300, 16, c.ink, { style: "Bold", box: nCsv });
+  text("Node CSV meta", "evidence: tests/csv.test.ts", 454, 325, 11.2, c.secondary, { font: MONO, box: nCsv });
+
+  const nJson = { x: 438, y: 372, width: 224, height: 98 };
+  rect("Node JSON", nJson.x, nJson.y, nJson.width, nJson.height, c.cardBg, c.amberBorder, 1.6, 10);
+  text("Node JSON id", "t-91b20e", 454, 398, 12, c.amber, { font: MONO, style: "Bold", box: nJson });
+  badge("Node JSON st", "HOLD", 582, 381, 66, 22, c.amberBg, c.amberBorder, c.amber, 10.5, c.amber);
+  text("Node JSON title", "JSON Export", 454, 428, 16, c.ink, { style: "Bold", box: nJson });
+  text("Node JSON meta", "hold: awaiting sample", 454, 453, 11.2, c.amber, { font: MONO, box: nJson });
+
+  const nAna = { x: 758, y: 244, width: 222, height: 98 };
+  rect("Node Ana", nAna.x, nAna.y, nAna.width, nAna.height, c.emeraldBg, c.emeraldBright, 2, 10);
+  text("Node Ana id", "t-44c0d2", 774, 270, 12, c.emeraldBright, { font: MONO, style: "Bold", box: nAna });
+  badge("Node Ana st", "READY", 890, 253, 76, 22, c.cardBg, c.emeraldBright, c.emeraldBright, 10.5, c.emeraldBright);
+  text("Node Ana title", "CSV Analytics", 774, 300, 16, c.ink, { style: "Bold", box: nAna });
+  text("Node Ana meta", "auto-unlocked · claimable", 774, 325, 11.2, c.emeraldBright, { font: MONO, box: nAna });
+
+  const nRep = { x: 758, y: 372, width: 222, height: 98 };
+  rect("Node Rep", nRep.x, nRep.y, nRep.width, nRep.height, c.cardBg, c.roseBorder, 1.6, 10);
+  text("Node Rep id", "t-7e19f0", 774, 398, 12, c.rose, { font: MONO, style: "Bold", box: nRep });
+  badge("Node Rep st", "BLOCKED", 880, 381, 86, 22, c.roseBg, c.roseBorder, c.rose, 10.5, c.rose);
+  text("Node Rep title", "Audit Report", 774, 428, 16, c.ink, { style: "Bold", box: nRep });
+  text("Node Rep meta", "blocked_by: [t-91b20e]", 774, 453, 11.2, c.rose, { font: MONO, box: nRep });
 
   // =========================================================================
-  // LAYER 04: Column 1 — Zero-Python Host Adapters (x=48..404, w=356)
+  // LAYER 06: Stage 03 — Bounded L0 Context for Any Fresh Agent (x=1080..1396, w=316)
   // =========================================================================
-  layer("04 - Column 1 Zero-Python Hosts");
+  layer("06 - Stage 03 Bounded L0 Context");
 
-  text("Col1 kicker", "01  ZERO-PYTHON HOST ADAPTERS", 48, 160, 12.5, c.sky, {
+  const c3 = { x: 1080, y: 128, width: 316, height: 378 };
+  rect("Stage 3 card", c3.x, c3.y, c3.width, c3.height, c.cardBg, c.border, 1.3, 14);
+  text("Stage 3 num", "03  FRESH SESSION", 1100, 156, 11.5, c.sky, {
+    font: MONO,
+    style: "Bold",
+    tracking: 50,
+    box: c3,
+  });
+  text("Stage 3 title", "Bounded L0 Context", 1100, 184, 19, c.ink, { style: "Bold", box: c3 });
+  text("Stage 3 sub", "Any agent knows the repo on turn 1", 1100, 206, 13, c.muted, { box: c3 });
+
+  // Crisp miniature terminal showing real `tro context` output
+  const term = { x: 1100, y: 224, width: 276, height: 234 };
+  rect("Term box", term.x, term.y, term.width, term.height, c.wellBg, c.borderStrong, 1.1, 10);
+  // Subtle terminal title bar dots
+  circle("Term dot 1", 1116, 240, 3.5, c.borderStrong);
+  circle("Term dot 2", 1128, 240, 3.5, c.borderStrong);
+  circle("Term dot 3", 1140, 240, 3.5, c.borderStrong);
+  text("Term budget", "≤ 3,600 chars", 1362, 244, 10.5, c.emeraldBright, {
+    font: MONO,
+    style: "Bold",
+    justify: "right",
+    box: term,
+  });
+  linePath("Term divider", "M1101 254 L1375 254", c.divider, 1);
+
+  text("Term cmd", "$ tro context", 1114, 277, 12.5, c.emeraldBright, { font: MONO, style: "Bold", box: term });
+  text("Term proj", "Project: billing-core", 1114, 302, 12, c.ink, { font: MONO, style: "Bold", box: term });
+  text("Term focus", "Focus:   export pipeline", 1114, 322, 11.5, c.secondary, { font: MONO, box: term });
+
+  text("Term sum", "Open: 1 ready · 2 blocked", 1114, 349, 11.5, c.muted, { font: MONO, box: term });
+  circle("Term ready dot", 1120, 369, 3.2, c.emeraldBright);
+  text("Term r1", "t-44c0d2 CSV Analytics", 1130, 373, 11.8, c.emeraldBright, { font: MONO, style: "Bold", box: term });
+  circle("Term hold dot", 1120, 391, 3.2, c.amber);
+  text("Term r2", "t-91b20e JSON (hold)", 1130, 395, 11.5, c.amber, { font: MONO, box: term });
+  circle("Term blk dot", 1120, 413, 3.2, c.rose);
+  text("Term r3", "t-7e19f0 Report ← 91b20e", 1130, 417, 11.5, c.rose, { font: MONO, box: term });
+
+  text("Term recall", "Docs: .trellis/index.md", 1114, 443, 11, c.sky, { font: MONO, box: term });
+
+  // Clean bottom guarantee under terminal
+  text("Stage 3 foot", "Corrupt JSON isolated · zero silent truncation", 1100, 484, 12, c.secondary, { box: c3 });
+
+  // =========================================================================
+  // LAYER 07: Bottom Closed Loop — Write-Time Guarded CLI Pipeline (x=264..1178, y=548..640)
+  // Flows right-to-left to match the physical return loop:
+  // Fresh Session (CLI write) -> write.lock -> <=4 KiB Caps -> DAG & rev CAS -> Atomic Swap -> .trellis/
+  // =========================================================================
+  layer("07 - Write-Time Guarded CLI Pipeline");
+
+  const pipeBar = { x: 264, y: 548, width: 914, height: 92 };
+  rect("Pipe bar", pipeBar.x, pipeBar.y, pipeBar.width, pipeBar.height, c.cardBg, c.borderStrong, 1.3, 12);
+
+  text("Pipe bar title", "WRITE-TIME CONCURRENCY & CAP GUARD", 286, 572, 11, c.sky, {
     font: MONO,
     style: "Bold",
     tracking: 55,
+    box: pipeBar,
   });
-  text("Col1 sub", "Same bounded L0 context in every tool", 48, 182, 13, c.muted);
-
-  const hosts = [
-    {
-      y: 206,
-      title: "Pi / Oh My Pi",
-      tag: "O(1) cache",
-      tagW: 94,
-      path: ".pi/extensions/trellis-zero/index.ts",
-      d1: "Checks .runtime/state-rev before spawning;",
-      d2: "0 subprocess overhead on steady turns.",
-    },
-    {
-      y: 340,
-      title: "Codex CLI",
-      tag: "SessionStart",
-      tagW: 110,
-      path: ".codex/hooks.json + .agents/skills/",
-      d1: "Invokes trellis-zero hook directly; safe",
-      d2: "config.toml merge (zero [features] edits).",
-    },
-    {
-      y: 474,
-      title: "Claude Code",
-      tag: "Dedup JSON",
-      tagW: 98,
-      path: ".claude/settings.json + commands/",
-      d1: "Preserves user hooks, env & permissions;",
-      d2: "hash-deduped SessionStart + compact cues.",
-    },
-  ];
-
-  for (let i = 0; i < hosts.length; i++) {
-    const h = hosts[i];
-    const hbox = { x: 48, y: h.y, width: 356, height: 118 };
-    rect(`Host ${i} card`, hbox.x, hbox.y, hbox.width, hbox.height, c.cardBg, c.border, 1.3, 12);
-    // Inset left accent rail so rounded corners stay crisp
-    rect(`Host ${i} accent`, 56, h.y + 16, 3.5, 86, c.sky, "none", 0, 1.75);
-    text(`Host ${i} title`, h.title, 72, h.y + 32, 17, c.ink, { style: "Bold", box: hbox });
-    badge(`Host ${i} tag`, h.tag, 390 - h.tagW, h.y + 15, h.tagW, 22, c.skyBg, c.skyBorder, c.sky, 10.5);
-    text(`Host ${i} path`, h.path, 72, h.y + 59, 11.8, c.sky, { font: MONO, box: hbox });
-    text(`Host ${i} d1`, h.d1, 72, h.y + 82, 12.5, c.secondary, { box: hbox });
-    text(`Host ${i} d2`, h.d2, 72, h.y + 101, 12.5, c.secondary, { box: hbox });
-  }
-
-  // Host 4: Standalone CLI / Parallel Agents
-  const cliBox = { x: 48, y: 616, width: 356, height: 140 };
-  rect("Host CLI card", cliBox.x, cliBox.y, cliBox.width, cliBox.height, c.cardBgAlt, c.emeraldBorder, 1.3, 12);
-  text("Host CLI title", "Standalone CLI & Multi-Agent", 66, 646, 16, c.emeraldBright, { style: "Bold", box: cliBox });
-  const termBox = { x: 64, y: 659, width: 324, height: 82 };
-  rect("Host CLI term", termBox.x, termBox.y, termBox.width, termBox.height, c.wellBg, c.border, 1, 8);
-  text("Host CLI cmd1", "$ tro context --json", 76, 681, 11.8, c.emeraldBright, { font: MONO, style: "Bold", box: termBox });
-  text("Host CLI cmd2", "$ tro task ready --claim --owner pi-1", 76, 703, 11.8, c.ink, { font: MONO, box: termBox });
-  text("Host CLI cmd3", "$ tro task done t-a3f8c1 --evidence ...", 76, 725, 11.8, c.secondary, { font: MONO, box: termBox });
-
-  // =========================================================================
-  // LAYER 05: Column 2 — Focal Center: Pure TypeScript Core (x=466..1112, w=646)
-  // =========================================================================
-  layer("05 - Column 2 Pure TypeScript Core");
-
-  text("Col2 kicker", "02  PURE TYPESCRIPT CORE  (DAG ENGINE + WRITE PIPELINE)", 466, 160, 12.5, c.emeraldBright, {
+  text("Pipe bar note", "Multi-agent safe · pre-write hooks · exit codes 0–5", 1156, 572, 11, c.muted, {
     font: MONO,
-    style: "Bold",
-    tracking: 55,
+    justify: "right",
+    box: pipeBar,
   });
-  text("Col2 sub", "Persist only facts — derive scheduling deterministically, enforce caps at write time", 466, 182, 13, c.muted);
 
-  const coreBox = { x: 466, y: 206, width: 646, height: 550 };
-  rect("Core outer card", coreBox.x, coreBox.y, coreBox.width, coreBox.height, c.cardFocalBg, c.emerald, 1.8, 14);
-
-  // Top half: Live Task-Level DAG + Evidence Gate
-  text("DAG section title", "Task-Level DAG & Evidence-Gated Unblock", 492, 238, 16.5, c.ink, { style: "Bold", box: coreBox });
-  badge("DAG pill", "No LLM Inference", 956, 221, 132, 22, c.emeraldBg, c.emeraldBorder, c.emeraldBright, 10.5);
-
-  const dagWell = { x: 490, y: 254, width: 598, height: 250 };
-  rect("DAG well", dagWell.x, dagWell.y, dagWell.width, dagWell.height, c.wellBg, c.border, 1, 10);
-
-  // DAG Edges
-  linePath("DAG edge csv->analytics", "M726 316 L830 316", c.emeraldBright, 2.2, { arrow: true });
-  linePath("DAG edge csv->report", "M726 334 C778 334 780 416 830 416", c.emerald, 1.8, { arrow: true, opacity: 75 });
-  linePath("DAG edge json->report", "M726 436 L830 436", c.rose, 2.2, { arrow: true, dash: [5, 4] });
-
-  text("DAG edge lbl1", "unlocked", 778, 307, 10.5, c.emeraldBright, { font: MONO, style: "Bold", justify: "center", box: dagWell });
-  text("DAG edge lbl2", "blocking", 778, 456, 10.5, c.rose, { font: MONO, style: "Bold", justify: "center", box: dagWell });
-
-  // Node 1: t-a3f8c1 CSV Export — DONE
-  const nCsv = { x: 510, y: 274, width: 216, height: 86 };
-  rect("Node CSV", nCsv.x, nCsv.y, nCsv.width, nCsv.height, c.cardBg, c.emerald, 1.5, 9);
-  text("Node CSV id", "t-a3f8c1", 524, 296, 12, c.emeraldBright, { font: MONO, style: "Bold", box: nCsv });
-  badge("Node CSV st", "DONE", 650, 281, 64, 20, c.emeraldBg, c.emeraldBorder, c.emeraldBright, 10, c.emeraldBright);
-  text("Node CSV title", "CSV Export Pipeline", 524, 321, 14, c.ink, { style: "Bold", box: nCsv });
-  text("Node CSV meta", "evidence: tests/csv.test.ts", 524, 344, 10.8, c.secondary, { font: MONO, box: nCsv });
-
-  // Node 2: t-91b20e JSON Export — HOLD
-  const nJson = { x: 510, y: 394, width: 216, height: 86 };
-  rect("Node JSON", nJson.x, nJson.y, nJson.width, nJson.height, c.cardBg, c.amberBorder, 1.5, 9);
-  text("Node JSON id", "t-91b20e", 524, 416, 12, c.amber, { font: MONO, style: "Bold", box: nJson });
-  badge("Node JSON st", "HOLD", 650, 401, 64, 20, c.amberBg, c.amberBorder, c.amber, 10, c.amber);
-  text("Node JSON title", "JSON Export Schema", 524, 441, 14, c.ink, { style: "Bold", box: nJson });
-  text("Node JSON meta", "hold: awaiting sample", 524, 464, 10.8, c.amber, { font: MONO, box: nJson });
-
-  // Node 3: t-44c0d2 CSV Analytics — READY
-  const nAna = { x: 834, y: 274, width: 234, height: 86 };
-  rect("Node Analytics", nAna.x, nAna.y, nAna.width, nAna.height, c.emeraldBg, c.emeraldBright, 1.8, 9);
-  text("Node Analytics id", "t-44c0d2", 848, 296, 12, c.emeraldBright, { font: MONO, style: "Bold", box: nAna });
-  badge("Node Analytics st", "READY", 982, 281, 74, 20, c.cardBg, c.emeraldBright, c.emeraldBright, 10, c.emeraldBright);
-  text("Node Analytics title", "CSV Analytics Job", 848, 321, 14, c.ink, { style: "Bold", box: nAna });
-  text("Node Analytics meta", "auto-ready · claimable", 848, 344, 10.8, c.emeraldBright, { font: MONO, box: nAna });
-
-  // Node 4: t-7e19f0 Full Report — BLOCKED
-  const nRep = { x: 834, y: 394, width: 234, height: 86 };
-  rect("Node Report", nRep.x, nRep.y, nRep.width, nRep.height, c.cardBg, c.roseBorder, 1.5, 9);
-  text("Node Report id", "t-7e19f0", 848, 416, 12, c.rose, { font: MONO, style: "Bold", box: nRep });
-  badge("Node Report st", "BLOCKED", 974, 401, 82, 20, c.roseBg, c.roseBorder, c.rose, 10, c.rose);
-  text("Node Report title", "Combined Audit Report", 848, 441, 14, c.ink, { style: "Bold", box: nRep });
-  text("Node Report meta", "blocked_by: [t-91b20e]", 848, 464, 10.8, c.rose, { font: MONO, box: nRep });
-
-  linePath("Core inner divider", "M490 524 L1088 524", c.divider, 1.1);
-
-  // Bottom half: 5-Stage Concurrency & Validation Write Pipeline
-  text("Pipe section title", "Write-Time Concurrency & Context-Cap Pipeline", 492, 554, 16, c.ink, { style: "Bold", box: coreBox });
-  text("Pipe section note", "All JSON writes pass here", 1086, 554, 11.8, c.muted, { font: MONO, justify: "right", box: coreBox });
-
-  const stages = [
-    { num: "01", title: "Write Lock", sub1: "write.lock", sub2: "O_EXCL + stale", accent: c.sky },
-    { num: "02", title: "Hard Caps", sub1: "Unicode cp", sub2: "≤ 4 KiB UTF-8", accent: c.emeraldBright },
-    { num: "03", title: "DAG & CAS", sub1: "Cycle check", sub2: "--expected-rev", accent: c.emerald },
-    { num: "04", title: "Pre-Hooks", sub1: "Veto pre-I/O", sub2: "Anti-reentry", accent: c.amber },
-    { num: "05", title: "Atomic Swap", sub1: "fsync+rename", sub2: "bump state-rev", accent: c.emeraldBright },
+  // Arranged left-to-right physically along the return arrow (right -> left execution order)
+  const pSteps = [
+    { title: "Atomic Swap", sub: "fsync + rename · state-rev", accent: c.emeraldBright },
+    { title: "DAG & rev CAS", sub: "Cycle check · atomic claim", accent: c.emerald },
+    { title: "≤ 4 KiB Caps", sub: "Unicode cp · strict JSON", accent: c.emeraldBright },
+    { title: "write.lock", sub: "O_EXCL + stale recovery", accent: c.sky },
   ];
 
-  const sw = 110;
-  const sgap = 12;
-  const sx0 = 490;
-  const sy = 574;
-  const sh = 96;
+  const pw = 202;
+  const pgap = 20;
+  const px0 = 286;
+  const py = 584;
+  const ph = 44;
 
-  for (let i = 0; i < stages.length; i++) {
-    const st = stages[i];
-    const x = sx0 + i * (sw + sgap);
-    const sbox = { x, y: sy, width: sw, height: sh };
-    rect(`Stage ${i} box`, x, sy, sw, sh, c.wellBg, c.borderStrong, 1.2, 8);
-    // Clean inset accent pill inside top of stage card
-    rect(`Stage ${i} top`, x + 10, sy + 7, 26, 3, st.accent, "none", 0, 1.5);
-    text(`Stage ${i} num`, st.num, x + sw - 10, sy + 21, 10.5, st.accent, {
-      font: MONO,
-      style: "Bold",
-      justify: "right",
-      box: sbox,
-    });
-    text(`Stage ${i} title`, st.title, x + 10, sy + 43, 12.2, c.ink, { style: "Bold", box: sbox });
-    text(`Stage ${i} sub1`, st.sub1, x + 10, sy + 64, 10, c.secondary, { font: MONO, box: sbox });
-    text(`Stage ${i} sub2`, st.sub2, x + 10, sy + 81, 9.6, c.muted, { font: MONO, box: sbox });
-    if (i < stages.length - 1) {
+  for (let i = 0; i < pSteps.length; i++) {
+    const st = pSteps[i];
+    const x = px0 + i * (pw + pgap);
+    const sbox = { x, y: py, width: pw, height: ph };
+    rect(`Pipe step ${i}`, x, py, pw, ph, c.wellBg, c.border, 1, 8);
+    rect(`Pipe accent ${i}`, x + 1, py + 8, 3, ph - 16, st.accent, "none", 0, 1.5);
+    text(`Pipe title ${i}`, st.title, x + 14, py + 19, 12.5, c.ink, { style: "Bold", box: sbox });
+    text(`Pipe sub ${i}`, st.sub, x + 14, py + 36, 10.2, c.muted, { font: MONO, box: sbox });
+    if (i < pSteps.length - 1) {
+      // Right-to-left arrow matching the return loop direction
       linePath(
-        `Stage arrow ${i}`,
-        `M${x + sw + 2} ${sy + sh / 2} L${x + sw + sgap - 2} ${sy + sh / 2}`,
+        `Pipe arrow ${i}`,
+        `M${x + pw + pgap - 3} ${py + ph / 2} L${x + pw + 3} ${py + ph / 2}`,
         c.emerald,
-        1.7,
+        1.8,
         { arrow: true },
       );
     }
-  }
-
-  // Context Builder + Lexical Recall strip at bottom of Core (strictly fits inside 598px!)
-  const botBar = { x: 490, y: 686, width: 598, height: 52 };
-  rect("Core bottom bar", botBar.x, botBar.y, botBar.width, botBar.height, c.emeraldBg, c.emeraldBorder, 1.1, 8);
-  text(
-    "Core bottom l1",
-    "Progressive L0 Context (≤ 3,600 chars) · Local BM25 + CJK + ID Recall",
-    506,
-    709,
-    13,
-    c.emeraldBright,
-    { style: "Bold", box: botBar },
-  );
-  text(
-    "Core bottom l2",
-    "Corrupt isolation · superseded_by lineage · ref drift check · zero truncation",
-    506,
-    728,
-    10.5,
-    c.secondary,
-    { font: MONO, box: botBar },
-  );
-
-  // =========================================================================
-  // LAYER 06: Column 3 — .trellis/ Workspace & Thin Bridges (x=1174..1552, w=378)
-  // =========================================================================
-  layer("06 - Column 3 Storage and Optional Bridges");
-
-  text("Col3 kicker", "03  SINGLE SOURCE OF TRUTH", 1174, 160, 12.5, c.emeraldBright, {
-    font: MONO,
-    style: "Bold",
-    tracking: 55,
-  });
-  text("Col3 sub", "Fixed .trellis/ workspace + isolated adapters", 1174, 182, 13, c.muted);
-
-  const storeCard = { x: 1174, y: 206, width: 378, height: 326 };
-  rect("Storage card", storeCard.x, storeCard.y, storeCard.width, storeCard.height, c.cardBg, c.border, 1.3, 12);
-  text("Storage title", ".trellis/ Workspace", 1194, 236, 17, c.ink, { style: "Bold", box: storeCard });
-  badge("Storage badge", "Git-native", 1450, 219, 86, 22, c.emeraldBg, c.emeraldBorder, c.emeraldBright, 10.5);
-
-  const treeWell = { x: 1190, y: 250, width: 346, height: 266 };
-  rect("Storage tree well", treeWell.x, treeWell.y, treeWell.width, treeWell.height, c.wellBg, c.border, 1, 8);
-
-  // Vector tree connector lines for tasks/t-a3f8c1-*/ children
-  linePath("Tree branch v", "M1214 371 L1214 416", c.borderStrong, 1.2);
-  linePath("Tree branch h1", "M1214 388 L1228 388", c.borderStrong, 1.2);
-  linePath("Tree branch h2", "M1214 416 L1228 416", c.borderStrong, 1.2);
-
-  const treeRows = [
-    { path: "project.json", x: 1204, tag: "CLI · ≤2K", col: c.emeraldBright, y: 276, bold: true },
-    { path: "config.json", x: 1204, tag: "embed:false", col: c.sky, y: 304, bold: true },
-    { path: "index.md", x: 1204, tag: "L0 catalog", col: c.secondary, y: 332, bold: false },
-    { path: "tasks/t-a3f8c1-*/", x: 1204, tag: "hash ID", col: c.ink, y: 364, bold: true },
-    { path: "task.json", x: 1234, tag: "CLI · ≤4K", col: c.emeraldBright, y: 392, bold: true },
-    { path: "plan.md", x: 1234, tag: "free MD", col: c.secondary, y: 420, bold: false },
-    { path: "spec/ · research/", x: 1204, tag: "BM25 docs", col: c.sky, y: 452, bold: false },
-    { path: ".runtime/ (ignored)", x: 1204, tag: "locks · rev", col: c.muted, y: 484, bold: false },
-  ];
-
-  for (let i = 0; i < treeRows.length; i++) {
-    const r = treeRows[i];
-    text(`Tree path ${i}`, r.path, r.x, r.y, 12.2, r.col, {
-      font: MONO,
-      style: r.bold ? "Bold" : "Regular",
-      box: treeWell,
-    });
-    text(`Tree tag ${i}`, r.tag, 1522, r.y, 10.8, c.muted, { font: MONO, justify: "right", box: treeWell });
-    if (i < treeRows.length - 1 && i !== 3 && i !== 4) {
-      linePath(`Tree sep ${i}`, `M1204 ${r.y + 10} L1522 ${r.y + 10}`, c.divider, 0.7, { opacity: 55 });
-    }
-  }
-
-  // Card 2: deja-vu External History Bridge
-  const dejaCard = { x: 1174, y: 550, width: 378, height: 96 };
-  rect("Deja card", dejaCard.x, dejaCard.y, dejaCard.width, dejaCard.height, c.cardBgAlt, c.violetBorder, 1.3, 12, [6, 4]);
-  text("Deja title", "deja-vu History Bridge", 1194, 578, 15.5, c.ink, { style: "Bold", box: dejaCard });
-  badge("Deja tag", "Optional", 1456, 561, 80, 22, c.violetBg, c.violetBorder, c.violet, 10.5);
-  text("Deja cmd", "tro history search  →  deja --no-embed", 1194, 604, 11.2, c.violet, { font: MONO, box: dejaCard });
-  text("Deja desc", "No private log parsers in Core; graceful fallback.", 1194, 628, 12, c.secondary, { box: dejaCard });
-
-  // Card 3: Isolated migrate/ layer
-  const migCard = { x: 1174, y: 660, width: 378, height: 96 };
-  rect("Migrate card", migCard.x, migCard.y, migCard.width, migCard.height, c.cardBgAlt, c.amberBorder, 1.3, 12, [6, 4]);
-  text("Migrate title", "Isolated migrate/ Layer", 1194, 688, 15.5, c.ink, { style: "Bold", box: migCard });
-  badge("Migrate tag", "--dry-run", 1452, 671, 84, 22, c.amberBg, c.amberBorder, c.amber, 10.5);
-  text("Migrate cmd", "Trellis / mini-trellis  →  Core validator", 1194, 714, 11.2, c.amber, { font: MONO, box: migCard });
-  text("Migrate desc", "Overflow moved to plan.md & legacy/; 0 Core debt.", 1194, 738, 12, c.secondary, { box: migCard });
-
-  // =========================================================================
-  // LAYER 07: Bottom Engineering Spec Strip (y=792..884)
-  // =========================================================================
-  layer("07 - Footer guarantees strip");
-
-  rect("Footer bar", 48, 792, W - 96, 92, c.footerBg, c.border, 1.2, 12);
-
-  const metrics = [
-    {
-      kicker: "WRITE-TIME CAPS",
-      val: "title≤80 cp · desc≤300 cp · ≤4 KiB",
-      sub: "Hard built-in limits; rejects without echoing input",
-      accent: c.emeraldBright,
-    },
-    {
-      kicker: "CONCURRENCY SAFETY",
-      val: "write.lock · rev CAS · atomic claim",
-      sub: "Verified under 8-process parallel CLI contention",
-      accent: c.sky,
-    },
-    {
-      kicker: "STARTUP CONTEXT",
-      val: "Bounded L0 ≤ 3,600 chars",
-      sub: "Exact totals, ready/blocked DAG & corrupt alerts",
-      accent: c.emeraldBright,
-    },
-    {
-      kicker: "RUNTIME & ECOSYSTEM",
-      val: "Node.js ≥ 20 · Pure ESM TypeScript",
-      sub: "Exit codes 0–5 · JSON envelope · MIT License",
-      accent: c.amber,
-    },
-  ];
-
-  const colW = (W - 96) / 4;
-  for (let i = 0; i < metrics.length; i++) {
-    const m = metrics[i];
-    const x = 48 + i * colW;
-    const mbox = { x, y: 792, width: colW, height: 92 };
-    if (i > 0) linePath(`Footer sep ${i}`, `M${x} 810 L${x} 866`, c.divider, 1.1);
-    text(`Metric kicker ${i}`, m.kicker, x + 22, 818, 10.5, m.accent, {
-      font: MONO,
-      style: "Bold",
-      tracking: 45,
-      box: mbox,
-    });
-    text(`Metric val ${i}`, m.val, x + 22, 843, 12.8, c.ink, { font: MONO, style: "Bold", box: mbox });
-    text(`Metric sub ${i}`, m.sub, x + 22, 866, 12, c.muted, { box: mbox });
   }
 
   // Export artifacts
   fs.mkdirSync(outDir, { recursive: true });
   const stem = path.join(outDir, `hero-${themeName}`);
   cmd("document.save", { path: `${stem}.vectorcraft`, compress: false });
-  cmd("document.export", {
-    path: `${stem}.svg`,
-    svg: { outlineText: true, objectIds: "unique", decimals: 2 },
-  });
   cmd("document.export", {
     path: `${stem}.png`,
     ppi: 144,
@@ -676,25 +731,7 @@ function buildHero(themeName) {
   });
   cmd("document.inspect", { kind: "Type", limit: 250 });
 
-  const run = spawnSync(cli, ["run", "--commands", "-"], {
-    input: JSON.stringify(steps),
-    encoding: "utf8",
-    maxBuffer: 64 * 1024 * 1024,
-    env: { ...process.env, VECTORCRAFT_NO_PREFS: "1" },
-  });
-
-  if (run.status !== 0) {
-    console.error(`[${themeName}] vectorcraft-cli failed (exit ${run.status}):`);
-    console.error(run.stderr || run.error?.message);
-    process.exit(1);
-  }
-
-  const results = (run.stdout || "")
-    .trim()
-    .split("\n")
-    .filter(Boolean)
-    .map((line) => JSON.parse(line));
-
+  const results = runVectorCraft(steps, `hero-${themeName}`);
   const warnings = results.filter((r) => r.warning || r.result?.warning);
   const lastInspect = results.at(-1)?.result ?? results.at(-1);
   const items = lastInspect?.objects ?? lastInspect?.items ?? [];
@@ -739,22 +776,17 @@ function buildHero(themeName) {
     }
   }
 
-  const sizes = [".vectorcraft", ".svg", ".png"].map((ext) => ({
-    file: path.relative(repoRoot, `${stem}${ext}`),
-    kb: +(fs.statSync(`${stem}${ext}`).size / 1024).toFixed(1),
-  }));
-
   console.log(
     JSON.stringify(
       {
-        theme: themeName,
+        asset: `hero-${themeName}`,
         steps: steps.length,
         textObjects: items.length,
         warnings: warnings.length,
         outOfBounds,
         containerOverflows,
         overlaps,
-        outputs: sizes,
+        pngKb: +(fs.statSync(`${stem}.png`).size / 1024).toFixed(1),
       },
       null,
       2,
@@ -766,5 +798,7 @@ function buildHero(themeName) {
   }
 }
 
+buildLogo("dark");
+buildLogo("light");
 buildHero("dark");
 buildHero("light");
