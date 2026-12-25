@@ -68,6 +68,14 @@ export function mergePiSettings(
   }
   next.extensions = extensions;
 
+  const prompts = Array.isArray(next.prompts)
+    ? next.prompts.filter((x): x is string => typeof x === "string")
+    : [];
+  if (!prompts.includes("./prompts")) {
+    prompts.push("./prompts");
+  }
+  next.prompts = prompts;
+
   if (next.enableSkillCommands === undefined) {
     next.enableSkillCommands = true;
   }
