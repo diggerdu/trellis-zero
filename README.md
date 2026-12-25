@@ -1,6 +1,24 @@
-# trellis-zero (`tro`)
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/hero-light.png" />
+    <img alt="trellis-zero (tro) — Cross-Host Project Context & DAG Task Harness Architecture" src="docs/assets/hero-dark.png" width="100%" />
+  </picture>
+</p>
 
-**Zero-Python, zero-embedding cross-host project context & DAG task harness for coding agents.**
+<h1 align="center">trellis-zero (<code>tro</code>)</h1>
+
+<p align="center">
+  <strong>Zero-Python, zero-embedding cross-host project context &amp; DAG task harness for coding agents.</strong>
+</p>
+
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-10b981?style=flat-square" alt="MIT License" /></a>
+  <img src="https://img.shields.io/badge/node-%E2%89%A520-0f172a?style=flat-square&logo=node.js&logoColor=white" alt="Node >= 20" />
+  <img src="https://img.shields.io/badge/python-0%20required-10b981?style=flat-square" alt="Zero Python" />
+  <img src="https://img.shields.io/badge/embeddings-0%20required-10b981?style=flat-square" alt="Zero Embeddings" />
+  <img src="https://img.shields.io/badge/hosts-Pi%20%C2%B7%20Codex%20%C2%B7%20Claude%20Code-0284c7?style=flat-square" alt="Supported Hosts" />
+</p>
 
 > *"Agents are ephemeral; projects are continuous."*  
 > Open a brand-new coding agent session—Pi, Codex, or Claude Code—and immediately know **what this project does**, **what tasks remain unfinished**, **what is ready vs blocked**, and **where to read exact specs and evidence**.
