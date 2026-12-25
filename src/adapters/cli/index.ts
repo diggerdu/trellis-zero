@@ -1,3 +1,6 @@
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
 import { Command } from "commander";
 import { getProjectContext, handleSessionStartHook } from "../../application/context.js";
 import { runDoctor } from "../../application/doctor.js";
@@ -31,17 +34,28 @@ import {
   ValidationError,
 } from "../../core/errors.js";
 import type { TaskPriority, TaskStatus, VerificationState } from "../../core/schema/task.js";
-import { resolveDefaultOwner } from "../../core/task/store.js";
+import { DEVELOPER_NAME_REGEX, validateDeveloperName } from "../../core/schema/session.js";
+import { loadDeveloperProfile, resolveDefaultOwner } from "../../core/task/store.js";
 import {
+  buildWorkspacePaths,
   findProjectRoot,
   requireProjectRoot,
 } from "../../infrastructure/fs/root.js";
+import { detectLegacyArtifacts } from "../../migrate/detect.js";
 import { runMigrate } from "../../migrate/index.js";
 import {
   type HostId,
+  loadManifest,
   SUPPORTED_HOSTS,
   TOOL_VERSION,
 } from "../hosts/shared.js";
+import {
+  buildHostCheckboxChoices,
+  isInteractiveTerminal,
+  PromptCancelledError,
+  promptCheckbox,
+  promptText,
+} from "./prompt.js";
 
 function collectValues(value: string, prev: string[] = []): string[] {
   return [...prev, value];
@@ -155,37 +169,133 @@ export function buildCli(): Command {
   const isJson = (cmd: Command): boolean => Boolean(cmd.optsWithGlobals().json);
   const getCwd = (cmd: Command): string => (cmd.optsWithGlobals().cwd as string | undefined) || process.cwd();
 
+function suggestGitDeveloperName(cwd: string): string | undefined {
+  try {
+    const raw = execFileSync("git", ["config", "user.name"], {
+      cwd,
+      encoding: "utf8",
+      timeout: 800,
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+    const slug = raw
+      .toLowerCase()
+      .replace(/[^a-z0-9._-]+/g, "-")
+      .replace(/^[^a-z0-9]+|-+$/g, "")
+      .slice(0, 48);
+    return DEVELOPER_NAME_REGEX.test(slug) ? slug : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function detectPreselectedHosts(repoRoot: string): Set<HostId> {
+  const paths = buildWorkspacePaths(repoRoot);
+  const selected = new Set<HostId>(loadManifest(paths)?.hosts ?? []);
+  if (fs.existsSync(path.join(repoRoot, ".pi"))) selected.add("pi");
+  if (fs.existsSync(path.join(repoRoot, ".codex"))) selected.add("codex");
+  if (fs.existsSync(path.join(repoRoot, ".claude"))) selected.add("claude");
+  if (selected.size === 0) selected.add("pi");
+  return selected;
+}
+
   // ---- init ----
   program
     .command("init")
-    .description("Initialize .trellis/ workspace and optional zero-Python host adapters")
+    .description("Initialize .trellis/ workspace and zero-Python host adapters (interactive in TTY)")
     .option("-u, --user <name>", "Set local developer identity (gitignored in .trellis/.runtime/developer.json)")
     .option("--pi", "Install Pi / Oh My Pi TypeScript extension, prompts, and skills")
     .option("--codex", "Install Codex SessionStart hook, config.toml, and skills")
     .option("--claude", "Install Claude Code SessionStart hook, commands, and skills")
     .option("--all", "Install Pi, Codex, and Claude Code adapters")
+    .option("--cli-only", "Initialize .trellis/ only without installing host adapters (skips prompt)")
+    .option("-y, --yes", "Non-interactive mode (accept defaults without prompting)")
     .option("--name <name>", "Initial project name for .trellis/project.json")
     .option("--summary <text>", "Initial project summary for .trellis/project.json")
     .option("--focus <text>", "Initial current_focus for .trellis/project.json")
     .option("--dry-run", "Preview changes without writing files")
     .action(async function (this: Command, opts) {
-      const hosts = parseHostsFlags(opts);
-      const res = await initWorkspace(getCwd(this), {
+      const cwd = getCwd(this);
+      let hosts = parseHostsFlags(opts);
+      let user: string | undefined = opts.user;
+      let summary: string | undefined = opts.summary;
+      const jsonMode = isJson(this);
+
+      // Fail fast on invalid -u before any prompts
+      if (user !== undefined) {
+        user = validateDeveloperName(user);
+      }
+
+      const hasExplicitHostChoice = hosts.length > 0 || Boolean(opts.cliOnly);
+      const interactive =
+        !jsonMode &&
+        !opts.dryRun &&
+        !opts.yes &&
+        !hasExplicitHostChoice &&
+        isInteractiveTerminal();
+
+      if (interactive) {
+        const paths = buildWorkspacePaths(cwd);
+        const legacy = detectLegacyArtifacts(paths);
+        if (legacy.detectedKinds.length > 0 && !fs.existsSync(paths.configPath)) {
+          process.stdout.write(
+            `Note: Legacy ${legacy.detectedKinds.join("/")} files detected. Consider \`tro migrate --dry-run\` to import old tasks cleanly.\n\n`,
+          );
+        }
+
+        if (!user && !loadDeveloperProfile(paths)) {
+          const suggested = suggestGitDeveloperName(cwd);
+          const entered = await promptText("Developer name (optional, Enter to skip)", {
+            defaultValue: suggested,
+          });
+          if (entered) {
+            user = validateDeveloperName(entered);
+          }
+        }
+
+        const existingManifestHosts = new Set<HostId>(loadManifest(paths)?.hosts ?? []);
+        const preselected = detectPreselectedHosts(cwd);
+        const choices = buildHostCheckboxChoices(preselected).map((ch) =>
+          existingManifestHosts.has(ch.value)
+            ? { ...ch, hint: `${ch.hint} (configured)` }
+            : ch,
+        );
+        hosts = await promptCheckbox("Select AI hosts to configure:", choices);
+
+        if (!summary && !fs.existsSync(paths.projectPath)) {
+          const enteredSummary = await promptText("One-line project summary (optional, Enter to skip)");
+          if (enteredSummary) {
+            summary = enteredSummary;
+          }
+        }
+        process.stdout.write("\n");
+      } else if (opts.yes && !hasExplicitHostChoice) {
+        // Non-interactive -y without explicit host flags uses existing manifest hosts if any
+        const paths = buildWorkspacePaths(cwd);
+        hosts = loadManifest(paths)?.hosts ?? [];
+      }
+
+      const res = await initWorkspace(cwd, {
         hosts,
-        user: opts.user,
+        user,
         name: opts.name,
-        summary: opts.summary,
+        summary,
         focus: opts.focus,
         dryRun: Boolean(opts.dryRun),
       });
-      emitResult(isJson(this), res, () => {
+      emitResult(jsonMode, res, () => {
         const lines = [
           opts.dryRun ? `Dry-run init for ${res.repoRoot}` : `Initialized trellis-zero in ${res.repoRoot}`,
           res.developer ? `Developer: ${res.developer}` : "",
-          res.hosts.length > 0 ? `Hosts: ${res.hosts.join(", ")}` : "Hosts: (CLI-only; pass --pi/--codex/--claude to add adapters)",
+          res.hosts.length > 0
+            ? `Hosts: ${res.hosts.join(", ")}`
+            : "Hosts: (CLI-only — re-run `tro init` or pass --pi/--codex/--claude to add host adapters)",
         ].filter(Boolean);
         if (res.hostWritten.length > 0) lines.push(`Managed files: ${res.hostWritten.length}`);
+        if (res.hostConfigs.length > 0) lines.push(`Updated configs: ${res.hostConfigs.join(", ")}`);
         if (res.hostConflicts.length > 0) lines.push(`Conflicts preserved: ${res.hostConflicts.join(", ")}`);
+        if (!opts.dryRun) {
+          lines.push("Next: run `tro doctor` to verify setup, or `tro context` to preview L0 context.");
+        }
         return lines.join("\n");
       });
     });
@@ -1003,6 +1113,10 @@ export async function runCli(argv: string[] = process.argv): Promise<number> {
     await program.parseAsync(argv);
     return typeof process.exitCode === "number" ? process.exitCode : EXIT_CODES.OK;
   } catch (err: unknown) {
+    if (err instanceof PromptCancelledError) {
+      process.stderr.write("Init cancelled.\n");
+      return EXIT_CODES.OK;
+    }
     // Commander throws structured CommanderError on --help / --version / parse error
     const cmdErr = err as { code?: string; exitCode?: number; message?: string };
     if (cmdErr?.code === "commander.helpDisplayed" || cmdErr?.code === "commander.version") {
