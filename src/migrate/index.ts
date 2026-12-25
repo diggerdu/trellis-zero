@@ -5,7 +5,7 @@ import type { HostId } from "../adapters/hosts/shared.js";
 import { createDefaultConfig, validateConfigRecord } from "../core/schema/config.js";
 import { HARD_LIMITS } from "../core/schema/limits.js";
 import { validateTaskRecord } from "../core/schema/task.js";
-import { loadTaskGraph } from "../core/task/store.js";
+import { loadTaskGraph, saveDeveloperProfile } from "../core/task/store.js";
 import {
   atomicWriteTrellisFileSync,
   bumpStateRevSync,
@@ -140,6 +140,24 @@ export async function runMigrate(
     }
     if (!fs.existsSync(paths.indexPath)) {
       atomicWriteTrellisFileSync(paths.trellisDir, paths.indexPath, renderDefaultIndexMd());
+    }
+
+    // Import legacy .trellis/.developer (name=xxx) into .runtime/developer.json if valid
+    const legacyDevPath = path.join(paths.trellisDir, ".developer");
+    if (!fs.existsSync(paths.developerPath) && fs.existsSync(legacyDevPath)) {
+      try {
+        const rawDev = fs.readFileSync(legacyDevPath, "utf8");
+        const nameLine = rawDev
+          .split(/\r?\n/)
+          .find((l) => l.startsWith("name="))
+          ?.slice("name=".length)
+          .trim();
+        if (nameLine) {
+          saveDeveloperProfile(paths, nameLine);
+        }
+      } catch {
+        // Ignore invalid legacy developer name; never compromise Core schema
+      }
     }
 
     // 2. Write every converted task through Core's exact strict validator

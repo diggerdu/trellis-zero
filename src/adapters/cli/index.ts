@@ -31,6 +31,7 @@ import {
   ValidationError,
 } from "../../core/errors.js";
 import type { TaskPriority, TaskStatus, VerificationState } from "../../core/schema/task.js";
+import { resolveDefaultOwner } from "../../core/task/store.js";
 import {
   findProjectRoot,
   requireProjectRoot,
@@ -158,6 +159,7 @@ export function buildCli(): Command {
   program
     .command("init")
     .description("Initialize .trellis/ workspace and optional zero-Python host adapters")
+    .option("-u, --user <name>", "Set local developer identity (gitignored in .trellis/.runtime/developer.json)")
     .option("--pi", "Install Pi / Oh My Pi TypeScript extension, prompts, and skills")
     .option("--codex", "Install Codex SessionStart hook, config.toml, and skills")
     .option("--claude", "Install Claude Code SessionStart hook, commands, and skills")
@@ -170,6 +172,7 @@ export function buildCli(): Command {
       const hosts = parseHostsFlags(opts);
       const res = await initWorkspace(getCwd(this), {
         hosts,
+        user: opts.user,
         name: opts.name,
         summary: opts.summary,
         focus: opts.focus,
@@ -178,8 +181,9 @@ export function buildCli(): Command {
       emitResult(isJson(this), res, () => {
         const lines = [
           opts.dryRun ? `Dry-run init for ${res.repoRoot}` : `Initialized trellis-zero in ${res.repoRoot}`,
+          res.developer ? `Developer: ${res.developer}` : "",
           res.hosts.length > 0 ? `Hosts: ${res.hosts.join(", ")}` : "Hosts: (CLI-only; pass --pi/--codex/--claude to add adapters)",
-        ];
+        ].filter(Boolean);
         if (res.hostWritten.length > 0) lines.push(`Managed files: ${res.hostWritten.length}`);
         if (res.hostConflicts.length > 0) lines.push(`Conflicts preserved: ${res.hostConflicts.join(", ")}`);
         return lines.join("\n");
@@ -429,13 +433,19 @@ export function buildCli(): Command {
   taskCmd
     .command("claim <id>")
     .description("Atomically claim a ready task for an agent/owner")
-    .requiredOption("--owner <owner>", "Claiming agent or developer identifier")
+    .option("--owner <owner>", "Claiming agent or developer (defaults to configured -u / TRELLIS_ZERO_USER)")
     .option("--expected-rev <n>", "Optimistic concurrency rev check")
     .option("--bind <session>", "Bind claimed task to session key")
     .action(async function (this: Command, id: string, opts) {
       const paths = requireProjectRoot(getCwd(this));
+      const owner = resolveDefaultOwner(paths, opts.owner);
+      if (!owner) {
+        throw new ValidationError('Missing "--owner <owner>" (or run `trellis-zero init -u <name>` once).', {
+          field: "owner",
+        });
+      }
       const res = await claimTask(paths, id, {
-        owner: opts.owner,
+        owner,
         expectedRev: parseOptionalInt(opts.expectedRev, "expected-rev"),
         bindSession: opts.bind ? { sessionKey: opts.bind, host: "cli" } : undefined,
       });
@@ -554,13 +564,25 @@ export function buildCli(): Command {
     .description("List tasks with DAG-derived effective states")
     .option("--status <state>", "Filter by persisted status or derived effective_state")
     .option("--owner <owner>", "Filter by owner")
+    .option("--mine", "Filter by local developer identity (-u / TRELLIS_ZERO_USER)")
     .option("--tag <tag>", "Filter by tag")
     .option("--include-archived", "Include archived tasks")
     .action(async function (this: Command, opts) {
       const paths = requireProjectRoot(getCwd(this));
+      let ownerFilter: string | undefined = opts.owner;
+      if (opts.mine) {
+        const me = resolveDefaultOwner(paths);
+        if (!me) {
+          throw new ValidationError('Cannot use "--mine" without a configured developer identity.', {
+            field: "user",
+            hint: "Run `trellis-zero init -u <name>` or set TRELLIS_ZERO_USER.",
+          });
+        }
+        ownerFilter = me;
+      }
       const res = listTasks(paths, {
         status: opts.status,
-        owner: opts.owner,
+        owner: ownerFilter,
         tag: opts.tag,
         includeArchived: Boolean(opts.includeArchived),
       });
@@ -618,16 +640,20 @@ export function buildCli(): Command {
     .option("--priority <P0-P4>", "Filter by priority")
     .option("--limit <n>", "Max items to return")
     .option("--claim", "Atomically claim the top matching ready task")
-    .option("--owner <owner>", "Owner identifier (required with --claim)")
+    .option("--owner <owner>", "Owner identifier (defaults to configured -u / TRELLIS_ZERO_USER)")
     .option("--bind <session>", "Bind claimed task to session key")
     .action(async function (this: Command, opts) {
       const paths = requireProjectRoot(getCwd(this));
       if (opts.claim) {
-        if (!opts.owner) {
-          throw new ValidationError('"--owner <owner>" is required with "--claim".', { field: "owner" });
+        const owner = resolveDefaultOwner(paths, opts.owner);
+        if (!owner) {
+          throw new ValidationError(
+            '"--owner <owner>" is required with "--claim" (or run `trellis-zero init -u <name>` once).',
+            { field: "owner" },
+          );
         }
         const res = await claimNextReadyTask(paths, {
-          owner: opts.owner,
+          owner,
           priority: opts.priority as TaskPriority | undefined,
           bindSession: opts.bind ? { sessionKey: opts.bind, host: "cli" } : undefined,
         });

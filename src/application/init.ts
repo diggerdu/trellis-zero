@@ -3,8 +3,13 @@ import os from "node:os";
 import path from "node:path";
 import { ValidationError } from "../core/errors.js";
 import { createDefaultConfig, validateConfigRecord } from "../core/schema/config.js";
+import { validateDeveloperName } from "../core/schema/session.js";
 import { executeProjectWrite } from "../core/task/pipeline.js";
-import { loadWorkspaceConfig } from "../core/task/store.js";
+import {
+  loadDeveloperProfile,
+  loadWorkspaceConfig,
+  saveDeveloperProfile,
+} from "../core/task/store.js";
 import {
   installOrRefreshHosts,
   uninstallManagedHosts,
@@ -26,6 +31,7 @@ import {
 
 export interface InitOptions {
   hosts?: HostId[];
+  user?: string;
   name?: string;
   summary?: string;
   focus?: string;
@@ -35,6 +41,7 @@ export interface InitOptions {
 export interface InitResult {
   repoRoot: string;
   trellisDir: string;
+  developer: string | null;
   createdDirs: string[];
   writtenFiles: string[];
   hosts: HostId[];
@@ -63,6 +70,8 @@ export async function initWorkspace(
   options: InitOptions = {},
 ): Promise<InitResult> {
   assertSafeInitRoot(repoRoot);
+  // Validate developer name BEFORE touching any files on disk
+  const validatedUser = options.user !== undefined ? validateDeveloperName(options.user) : null;
   const paths = buildWorkspacePaths(repoRoot);
   const hosts = options.hosts ?? [];
   const createdDirs: string[] = [];
@@ -115,7 +124,23 @@ export async function initWorkspace(
       atomicWriteTrellisFileSync(paths.trellisDir, paths.indexPath, renderDefaultIndexMd());
       writtenFiles.push(".trellis/index.md");
     }
+
+    // Store machine-local developer identity in gitignored .runtime/developer.json + workspace/<user>/
+    if (validatedUser) {
+      saveDeveloperProfile(paths, validatedUser);
+      writtenFiles.push(".trellis/.runtime/developer.json");
+      const userWorkspaceDir = assertWithinTrellis(
+        paths.trellisDir,
+        path.join(paths.workspaceDir, validatedUser),
+      );
+      if (!fs.existsSync(userWorkspaceDir)) {
+        fs.mkdirSync(userWorkspaceDir, { recursive: true });
+        createdDirs.push(path.relative(paths.repoRoot, userWorkspaceDir));
+      }
+    }
   }
+
+  const developer = validatedUser ?? loadDeveloperProfile(paths)?.name ?? null;
 
   let projectInitialized = fs.existsSync(paths.projectPath);
   if ((options.name || options.summary || options.focus) && !options.dryRun) {
@@ -155,6 +180,7 @@ export async function initWorkspace(
   return {
     repoRoot: paths.repoRoot,
     trellisDir: paths.trellisDir,
+    developer,
     createdDirs,
     writtenFiles,
     hosts: hostRes.hosts,

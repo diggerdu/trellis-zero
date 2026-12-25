@@ -181,6 +181,7 @@ describe("Three-host zero-Python adapters and isolated migrate layer (E2E)", () 
     fs.writeFileSync(path.join(root, ".trellis/spec/backend/rules.md"), specContent, "utf8");
     fs.writeFileSync(path.join(root, ".trellis/workflow.md"), "# Legacy workflow", "utf8");
     fs.writeFileSync(path.join(root, ".trellis/.version"), "0.5.19\n", "utf8");
+    fs.writeFileSync(path.join(root, ".trellis/.developer"), "name=diggerdu\n", "utf8");
     fs.writeFileSync(path.join(root, ".trellis/scripts/task.py"), "# legacy py", "utf8");
 
     const hugeTitle = "超长历史标题".repeat(25); // 150 cp > 80 cp
@@ -276,9 +277,11 @@ describe("Three-host zero-Python adapters and isolated migrate layer (E2E)", () 
     expect(applied.dryRun).toBe(false);
     expect(applied.tasksToConvert).toHaveLength(3);
 
-    // Legacy scripts, workflow.md, .version, Python hooks removed; zero .py left!
+    // Legacy scripts, workflow.md, .version, .developer, Python hooks removed; zero .py left!
     expect(fs.existsSync(path.join(root, ".trellis/workflow.md"))).toBe(false);
     expect(fs.existsSync(path.join(root, ".trellis/.version"))).toBe(false);
+    expect(fs.existsSync(path.join(root, ".trellis/.developer"))).toBe(false);
+    expect(JSON.parse(fs.readFileSync(path.join(root, ".trellis/.runtime/developer.json"), "utf8")).name).toBe("diggerdu");
     expect(fs.existsSync(path.join(root, ".trellis/scripts"))).toBe(false);
     expect(fs.existsSync(path.join(root, ".trellis/work"))).toBe(false);
     expect(findPyFiles(root)).toHaveLength(0);
@@ -408,5 +411,72 @@ process.stdout.write(out);
     } finally {
       process.env.PATH = prevPath;
     }
+  });
+
+  it("supports `init -u <user>` for local developer identity, defaults claim/mine owner, and rejects invalid user names before writing", () => {
+    const cliBin = path.resolve("dist/bin/trellis-zero.js");
+
+    // 1. Invalid user name must fail before creating .trellis/
+    const badRoot = makeTempWorkspace();
+    expect(() =>
+      execFileSync(process.execPath, [cliBin, "--cwd", badRoot, "init", "-u", "../escape"], {
+        encoding: "utf8",
+        stdio: "pipe",
+      }),
+    ).toThrow();
+    expect(fs.existsSync(path.join(badRoot, ".trellis"))).toBe(false);
+
+    // 2. Valid `init -u diggerdu` stores developer.json in gitignored .runtime/ and enables ownerless claim & --mine
+    const root = makeTempWorkspace();
+    const initOut = JSON.parse(
+      execFileSync(process.execPath, [cliBin, "--cwd", root, "init", "-u", "diggerdu", "--json"], {
+        encoding: "utf8",
+      }),
+    );
+    expect(initOut.ok).toBe(true);
+    expect(initOut.data.developer).toBe("diggerdu");
+    expect(fs.existsSync(path.join(root, ".trellis/.runtime/developer.json"))).toBe(true);
+    expect(fs.existsSync(path.join(root, ".trellis/workspace/diggerdu"))).toBe(true);
+
+    const created = JSON.parse(
+      execFileSync(
+        process.execPath,
+        [cliBin, "--cwd", root, "task", "create", "--title", "Blog task", "--json"],
+        { encoding: "utf8" },
+      ),
+    );
+    const taskId = created.data.task.id;
+
+    // Claim without explicit --owner uses local developer identity
+    const claimed = JSON.parse(
+      execFileSync(process.execPath, [cliBin, "--cwd", root, "task", "claim", taskId, "--json"], {
+        encoding: "utf8",
+      }),
+    );
+    expect(claimed.ok).toBe(true);
+    expect(claimed.data.task.owner).toBe("diggerdu");
+
+    // `task list --mine` returns tasks owned by diggerdu
+    const mine = JSON.parse(
+      execFileSync(process.execPath, [cliBin, "--cwd", root, "task", "list", "--mine", "--json"], {
+        encoding: "utf8",
+      }),
+    );
+    expect(mine.data.items).toHaveLength(1);
+    expect(mine.data.items[0].task.id).toBe(taskId);
+
+    // `task ready --claim` also defaults to diggerdu
+    execFileSync(
+      process.execPath,
+      [cliBin, "--cwd", root, "task", "create", "--title", "Second ready task", "--json"],
+      { encoding: "utf8" },
+    );
+    const readyClaim = JSON.parse(
+      execFileSync(process.execPath, [cliBin, "--cwd", root, "task", "ready", "--claim", "--json"], {
+        encoding: "utf8",
+      }),
+    );
+    expect(readyClaim.ok).toBe(true);
+    expect(readyClaim.data.task.owner).toBe("diggerdu");
   });
 });

@@ -23,6 +23,7 @@ export interface WorkspacePaths {
   sessionsDir: string;
   hooksStatusDir: string;
   manifestPath: string;
+  developerPath: string;
   gitignorePath: string;
 }
 
@@ -51,6 +52,7 @@ export function buildWorkspacePaths(repoRoot: string): WorkspacePaths {
     sessionsDir: path.join(runtimeDir, "sessions"),
     hooksStatusDir: path.join(runtimeDir, "hooks-status"),
     manifestPath: path.join(runtimeDir, "manifest.json"),
+    developerPath: path.join(runtimeDir, "developer.json"),
     gitignorePath: path.join(trellisDir, ".gitignore"),
   };
 }

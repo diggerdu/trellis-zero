@@ -1,5 +1,34 @@
 import { z } from "zod";
+import { ValidationError } from "../errors.js";
 import { TASK_ID_REGEX } from "./task.js";
+
+export const DEVELOPER_NAME_REGEX = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,47}$/;
+
+export function validateDeveloperName(raw: string): string {
+  const name = raw.trim();
+  if (!DEVELOPER_NAME_REGEX.test(name) || name.includes("..")) {
+    throw new ValidationError(
+      `Invalid developer name "${name.slice(0, 48)}". Use 1-48 ASCII letters, digits, ".", "_", or "-" starting with an alphanumeric character.`,
+      {
+        field: "user",
+        limit: 48,
+        unit: "codepoints",
+        hint: "Example: `trellis-zero init -u diggerdu`",
+      },
+    );
+  }
+  return name;
+}
+
+export const developerProfileSchema = z
+  .object({
+    schema_version: z.literal(1),
+    name: z.string().regex(DEVELOPER_NAME_REGEX),
+    updated_at: z.string().datetime({ offset: true }),
+  })
+  .strict();
+
+export type DeveloperProfile = z.infer<typeof developerProfileSchema>;
 
 export const sessionStateSchema = z
   .object({

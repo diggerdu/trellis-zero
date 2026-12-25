@@ -8,7 +8,13 @@ import {
 } from "../schema/config.js";
 import type { FieldLimits } from "../schema/limits.js";
 import { type ProjectRecord, validateProjectRecord } from "../schema/project.js";
-import { type SessionState, sessionStateSchema } from "../schema/session.js";
+import {
+  type DeveloperProfile,
+  developerProfileSchema,
+  type SessionState,
+  sessionStateSchema,
+  validateDeveloperName,
+} from "../schema/session.js";
 import { TASK_ID_REGEX, type TaskRecord, validateTaskRecord } from "../schema/task.js";
 import { atomicWriteTrellisFileSync } from "../../infrastructure/fs/atomic.js";
 import {
@@ -246,6 +252,39 @@ export function clearSessionActiveTask(paths: WorkspacePaths, sessionKey: string
     active_task: null,
     updated_at: new Date().toISOString(),
   });
+}
+
+export function loadDeveloperProfile(paths: WorkspacePaths): DeveloperProfile | null {
+  if (!fs.existsSync(paths.developerPath)) return null;
+  try {
+    const safePath = assertWithinTrellis(paths.trellisDir, paths.developerPath);
+    const parsed = developerProfileSchema.safeParse(JSON.parse(fs.readFileSync(safePath, "utf8")));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveDeveloperProfile(paths: WorkspacePaths, rawName: string): DeveloperProfile {
+  const name = validateDeveloperName(rawName);
+  const profile: DeveloperProfile = {
+    schema_version: 1,
+    name,
+    updated_at: new Date().toISOString(),
+  };
+  atomicWriteTrellisFileSync(
+    paths.trellisDir,
+    paths.developerPath,
+    `${JSON.stringify(profile, null, 2)}\n`,
+  );
+  return profile;
+}
+
+export function resolveDefaultOwner(paths: WorkspacePaths, explicitOwner?: string): string | null {
+  if (explicitOwner && explicitOwner.trim()) return explicitOwner.trim();
+  const envUser = process.env.TRELLIS_ZERO_USER?.trim();
+  if (envUser) return envUser;
+  return loadDeveloperProfile(paths)?.name ?? null;
 }
 
 export function assertValidTaskIdFormat(field: string, id: string): void {

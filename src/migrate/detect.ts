@@ -24,6 +24,7 @@ export interface LegacyDetection {
 const KNOWN_LEGACY_REMOVALS = [
   ".trellis/workflow.md",
   ".trellis/.version",
+  ".trellis/.developer",
   ".trellis/config.yaml",
   ".trellis/scripts",
   ".trellis/.template-hashes.json",

@@ -49,7 +49,7 @@
 npm install -g trellis-zero   # installs `trellis-zero` and short alias `tro`
 
 cd your-project
-tro init --pi --codex --claude \
+tro init -u your-name --pi --codex --claude \
   --name "payment-service" \
   --summary "Idempotent payment webhook processor and export pipeline."
 
