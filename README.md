@@ -77,4 +77,4 @@ pnpm test
 
 ## License
 
-[0BSD](LICENSE) (BSD Zero Clause License — zero attribution required)
+[MIT](LICENSE)

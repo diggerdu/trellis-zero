@@ -2,7 +2,7 @@
   "name": "trellis-zero",
   "version": "0.1.0",
   "description": "Zero-Python, zero-embedding cross-host project context & structured DAG task harness for coding agents.",
-  "license": "0BSD",
+  "license": "MIT",
   "type": "module",
   "repository": {
     "type": "git",
