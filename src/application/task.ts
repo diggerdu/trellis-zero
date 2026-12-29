@@ -26,6 +26,7 @@ import {
   resolveTaskOrThrow,
   saveSessionState,
 } from "../core/task/store.js";
+import { bumpStateRevSync } from "../infrastructure/fs/atomic.js";
 import type { WorkspacePaths } from "../infrastructure/fs/root.js";
 
 function renderInitialPlanMd(task: TaskRecord): string {
@@ -648,11 +649,13 @@ export function bindSessionTask(
     last_source: existing?.last_source ?? null,
     updated_at: new Date().toISOString(),
   });
+  bumpStateRevSync(paths.repoRoot);
   return { session_key: sessionKey, active_task: target.task.id };
 }
 
 export function unbindSessionTask(paths: WorkspacePaths, sessionKey: string): void {
   clearSessionActiveTask(paths, sessionKey);
+  bumpStateRevSync(paths.repoRoot);
 }
 
 export function getTaskGraphSnapshot(paths: WorkspacePaths): TaskGraphView {

@@ -16,6 +16,7 @@ import { DejaVuHistoryProvider } from "../infrastructure/history/deja-vu.js";
 export interface ContextOptions {
   sessionKey?: string;
   maxChars?: number;
+  compact?: boolean;
 }
 
 export async function getProjectContext(
@@ -46,6 +47,7 @@ export async function getProjectContext(
     activeTaskId,
     dejaAvailable: dejaStatus.available,
     maxCharsOverride: options.maxChars,
+    compact: options.compact,
   });
 }
 
@@ -96,17 +98,13 @@ export async function handleSessionStartHook(
       : input.sessionId && loadSessionState(paths, input.sessionId)
         ? input.sessionId
         : sessionKey;
+  const source = input.source || "startup";
   const built = await getProjectContext(paths, {
     sessionKey: effectiveSessionKey,
     maxChars: input.maxChars,
+    compact: source === "compact",
   });
-
-  const source = input.source || "startup";
-  let body = built.text;
-  if (source === "compact") {
-    body = `${body}\n\n[Note: Context was compacted. Re-read your bound task's plan.md or run \`trellis-zero recall <query>\` for exact constraints.]`;
-  }
-
+  const body = built.text;
   const contentHash = crypto.createHash("sha256").update(body, "utf8").digest("hex").slice(0, 24);
 
   if (sessionKey && input.format === "hook-json" && source === "startup") {

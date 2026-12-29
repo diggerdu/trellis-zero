@@ -16,6 +16,7 @@ export interface ContextBuildInput {
   activeTaskId: string | null;
   dejaAvailable: boolean;
   maxCharsOverride?: number;
+  compact?: boolean;
 }
 
 export interface ContextCounts {
@@ -254,7 +255,11 @@ export function buildProjectContext(input: ContextBuildInput): BuiltContext {
       }
     }
 
-    const blocks: string[] = [projectSec];
+    const blocks: string[] = [];
+    if (input.compact) {
+      blocks.push("Context was compacted. Re-read the bound task's plan.md or run `trellis-zero recall <query>` for exact constraints.");
+    }
+    blocks.push(projectSec);
     if (includeGit && gitSec) blocks.push(gitSec);
     if (includeSession && sessionSec) blocks.push(sessionSec);
     blocks.push(taskBlock.join("\n"));

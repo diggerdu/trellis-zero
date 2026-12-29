@@ -56,7 +56,7 @@ export const configRecordSchema = z
           .min(1)
           .max(CONTEXT_LIMITS.hardMaxTasksShown)
           .default(CONTEXT_LIMITS.defaultMaxTasksShown),
-        include_git: z.boolean().default(true),
+        include_git: z.boolean().default(false),
       })
       .strict()
       .default({}),

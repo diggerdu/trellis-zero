@@ -70,6 +70,9 @@ describe("Bounded L0 context builder and zero-embedding repository lexical recal
     expect(ctx.text).toContain("corrupt=2");
     expect(ctx.text).toContain(`+${ctx.omitted_unfinished} more unfinished`);
     expect(ctx.text).not.toContain("Already finished item");
+    const recovery = await getProjectContext(paths, { compact: true, maxChars: 800 });
+    expect(recovery.text).toContain("Context was compacted");
+    expect(recovery.chars).toBeLessThanOrEqual(800);
   });
 
   it("ranks unspaced Chinese queries, exact identifiers, superseded_by successors, and detects ref drift", async () => {

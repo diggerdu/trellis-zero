@@ -173,8 +173,7 @@ export function getCommandPromptTemplates(): CommandPromptTemplate[] {
 
 /**
  * Pure TypeScript Pi / Oh My Pi extension. Zero Python dependency.
- * Uses `.trellis/.runtime/state-rev` for O(1) cache invalidation so steady-state
- * turns incur zero subprocess overhead while staying immediately fresh after any write.
+ * Freeze the prompt prefix per session. Deliver new snapshots as conversation messages.
  */
 export function renderPiExtensionTemplate(): string {
   return `import { execFileSync } from "node:child_process";
@@ -241,8 +240,9 @@ function readCacheStamp(root: string): string {
   return parts.join(":");
 }
 
-function fetchContext(root: string, sessionId?: string): string | undefined {
+function fetchContext(root: string, sessionId: string, compact: boolean): string | undefined {
   const args = ["hook", "session-start", "--host", "pi", "--format", "prompt"];
+  if (compact) args.push("--source", "compact");
   if (sessionId) {
     args.push("--session", sessionId);
   }
@@ -260,7 +260,14 @@ function fetchContext(root: string, sessionId?: string): string | undefined {
   }
 }
 
+interface SnapshotMessage {
+  customType: string;
+  content: string;
+  display: false;
+}
+
 export default function trellisZeroExtension(pi: {
+  sendMessage?: (message: SnapshotMessage) => void;
   on?: (
     event: string,
     handler: (event: unknown, ctx?: PiExtensionContext) => unknown,
@@ -268,22 +275,44 @@ export default function trellisZeroExtension(pi: {
 }): void {
   if (process.env.TRELLIS_ZERO_DISABLE_HOOK === "1") return;
 
-  let cache: { root: string; stamp: string; sessionId: string; body: string } | undefined;
+  let cache: { root: string; stamp: string; sessionId: string; initial: string; latest: string } | undefined;
+  let compact = false;
 
-  const resetCache = (): void => {
-    cache = undefined;
-  };
-
-  for (const ev of [
-    "session_start",
-    "session_compact",
-    "session_tree",
-    "session_switch",
-    "session_branch",
-    "session_clear",
-  ]) {
-    pi.on?.(ev, resetCache);
+  for (const ev of ["session_start", "session_tree", "session_switch", "session_branch", "session_clear"]) {
+    pi.on?.(ev, () => {
+      cache = undefined;
+      compact = false;
+    });
   }
+
+  function refresh(root: string, ctx?: PiExtensionContext): SnapshotMessage | undefined {
+    const sessionId = ctx?.sessionManager?.getSessionId?.() || process.env.PI_SESSION_ID || "";
+    if (cache && (cache.root !== root || cache.sessionId !== sessionId)) cache = undefined;
+
+    const stamp = readCacheStamp(root);
+    if (!compact && cache?.stamp === stamp) return;
+
+    const body = fetchContext(root, sessionId, compact);
+    if (!body) return; // Keep the prefix and retry on the next prompt.
+    const recovering = compact;
+    compact = false;
+    if (!cache) {
+      cache = { root, sessionId, stamp, initial: body, latest: body };
+      return;
+    }
+    cache.stamp = stamp;
+    if (!recovering && cache.latest === body) return;
+    cache.latest = body;
+    return { customType: "trellis-zero-context", content: "[Updated workspace snapshot]\\n" + body, display: false };
+  }
+
+  // Automatic compaction may resume a tool loop without another before_agent_start.
+  pi.on?.("session_compact", (_event, ctx) => {
+    compact = true;
+    if (!pi.sendMessage || !cache) return;
+    const message = refresh(cache.root, ctx);
+    if (message) pi.sendMessage(message);
+  });
 
   pi.on?.("before_agent_start", (event, ctx) => {
     const before = event as BeforeAgentStartEvent;
@@ -292,22 +321,9 @@ export default function trellisZeroExtension(pi: {
     const root = findProjectRoot(startDir);
     if (!root) return undefined;
 
-    const sessionId = ctx?.sessionManager?.getSessionId?.() || process.env.PI_SESSION_ID || "";
-    const stamp = readCacheStamp(root);
-
-    let body: string | undefined;
-    if (cache && cache.root === root && cache.stamp === stamp && cache.sessionId === sessionId) {
-      body = cache.body;
-    } else {
-      body = fetchContext(root, sessionId || undefined);
-      if (body) {
-        cache = { root, stamp, sessionId, body };
-      } else {
-        cache = undefined;
-      }
-    }
-
-    if (!body) return undefined;
+    const message = refresh(root, ctx);
+    if (!cache) return undefined;
+    const body = "[Initial workspace snapshot; later snapshots supersede it.]\\n" + cache.initial;
 
     if (
       options &&
@@ -317,7 +333,7 @@ export default function trellisZeroExtension(pi: {
       options.forceSystemPrompt === undefined
     ) {
       options.sections[SECTION_NAME] = body;
-      return undefined;
+      return message ? { message } : undefined;
     }
 
     const cur = before.systemPrompt ?? "";
@@ -326,9 +342,10 @@ export default function trellisZeroExtension(pi: {
       const blocks = cur.slice();
       const idx = blocks.findIndex((b) => b.match(CONTEXT_RE)?.[0] === b);
       blocks[idx < 0 ? blocks.length : idx] = wrapped;
-      return { systemPrompt: blocks };
+      return { systemPrompt: blocks, message };
     }
     return {
+      message,
       systemPrompt: [cur.replace(CONTEXT_RE, "").trimEnd(), wrapped].filter(Boolean).join("\\n\\n"),
     };
   });

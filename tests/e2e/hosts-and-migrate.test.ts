@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { handleSessionStartHook } from "../../src/application/context.js";
 import { runDoctor } from "../../src/application/doctor.js";
 import { initWorkspace, refreshWorkspace, uninstallWorkspace } from "../../src/application/init.js";
-import { createTask, getTaskGraphSnapshot } from "../../src/application/task.js";
+import { bindSessionTask, createTask, getTaskGraphSnapshot, unbindSessionTask } from "../../src/application/task.js";
 import { HARD_LIMITS } from "../../src/core/schema/limits.js";
 import { validateTaskRecord } from "../../src/core/schema/task.js";
 import { buildWorkspacePaths } from "../../src/infrastructure/fs/root.js";
@@ -381,7 +381,9 @@ process.stdout.write(out);
     try {
       const extMod = await import(path.join(root, ".pi/extensions/trellis-zero/index.ts"));
       const handlers = new Map<string, (ev: unknown, ctx?: unknown) => unknown>();
+      const sent: { content: string; display: boolean }[] = [];
       extMod.default({
+        sendMessage: (msg: typeof sent[number]) => sent.push(msg),
         on: (ev: string, fn: (ev: unknown, ctx?: unknown) => unknown) => handlers.set(ev, fn),
       });
 
@@ -402,12 +404,45 @@ process.stdout.write(out);
       expect(ompRes.systemPrompt[1]).toContain("pi-ext-demo");
       expect(fs.readFileSync(countFile, "utf8").trim().split("\n").filter(Boolean)).toHaveLength(1);
 
-      // Mutate task via CLI pipeline -> bumps state-rev -> Turn 3 automatically refreshes!
+      // Changed tasks append a hidden message, never a replacement system prefix.
       await createTask(paths, { title: "Fresh task after turn 2", priority: "P0" });
       const sections3: Record<string, string> = {};
-      beforeStart({ systemPromptOptions: { cwd: root, sections: sections3 } }, { cwd: root });
-      expect(sections3.trellis_zero).toContain("Fresh task after turn 2");
-      expect(fs.readFileSync(countFile, "utf8").trim().split("\n").filter(Boolean)).toHaveLength(2);
+      const run = () => beforeStart({ systemPromptOptions: { sections: sections3 } }, { cwd: root });
+      expect(run()).toMatchObject({
+        message: { customType: "trellis-zero-context", display: false, content: expect.stringContaining("Fresh task after turn 2") },
+      });
+      expect(sections3).toEqual(sections1);
+      expect(run()).toBeUndefined();
+      expect(fs.readFileSync(countFile, "utf8").trim().split("\n")).toHaveLength(2);
+
+      // A new stamp without a visible change should not add another message.
+      refreshWorkspace(paths);
+      expect(run()).toBeUndefined();
+      expect(beforeStart({ systemPrompt: ompRes.systemPrompt }, { cwd: root })).toEqual(ompRes);
+
+      // No intervening user prompt: recovery must arrive in the tool loop itself.
+      const task = await createTask(paths, { title: "New during compaction" });
+      handlers.get("session_compact")!({}, { cwd: root });
+      expect(sent).toHaveLength(1);
+      expect(sent[0]).toMatchObject({ display: false, content: expect.stringContaining("Context was compacted") });
+      expect(sent[0]!.content).toContain("New during compaction");
+      expect(run()).toBeUndefined();
+      expect(sections3).toEqual(sections1);
+
+      handlers.get("session_tree")!({});
+      expect(run()).toBeUndefined();
+      expect(sections3.trellis_zero).toContain("New during compaction");
+      expect(sections3.trellis_zero).not.toContain("Context was compacted");
+
+      const session = { cwd: root, sessionManager: { getSessionId: () => "another" } };
+      const prompt = () => beforeStart({ systemPrompt: "base" }, session) as {
+        systemPrompt: string; message?: { content: string };
+      };
+      const prefix = prompt().systemPrompt;
+      bindSessionTask(paths, task.data.task.id, "pi_another", "pi");
+      expect(prompt()).toMatchObject({ systemPrompt: prefix, message: { content: expect.stringContaining("## Session Task") } });
+      unbindSessionTask(paths, "pi_another");
+      expect(prompt().message!.content).not.toContain("## Session Task");
     } finally {
       process.env.PATH = prevPath;
     }

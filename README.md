@@ -59,6 +59,10 @@ tro doctor
 tro context
 ```
 
+Pi keeps the initial workspace snapshot stable for the session. When a write changes the visible context, the next prompt gets a hidden conversation update instead of a rewritten system prompt. Compaction triggers a fresh snapshot even during a tool loop. Git details are opt-in for new workspaces (`context.include_git` in `.trellis/config.json`).
+
+After upgrading the CLI, run `tro refresh --dry-run`, then `tro refresh` in each existing workspace and reload Pi to update the generated extension. Existing explicit Git settings are preserved.
+
 ## Essential Commands
 
 ```bash
