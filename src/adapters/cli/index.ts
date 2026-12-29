@@ -61,6 +61,14 @@ function collectValues(value: string, prev: string[] = []): string[] {
   return [...prev, value];
 }
 
+function oneOf<T>(options: string, ...values: (T | undefined)[]): T | undefined {
+  const supplied = values.filter((v) => v !== undefined);
+  if (supplied.length > 1) {
+    throw new ValidationError(`Specify only one of ${options}.`, { field: "cli" });
+  }
+  return supplied[0];
+}
+
 function parseOptionalInt(raw: string | undefined, name: string): number | undefined {
   if (raw === undefined) return undefined;
   const n = Number(raw);
@@ -453,9 +461,10 @@ function detectPreselectedHosts(repoRoot: string): Set<HostId> {
   const taskCmd = program.command("task").description("Structured DAG task management");
 
   taskCmd
-    .command("create")
+    .command("create [title]")
     .description("Create a new structured task and initial plan.md")
-    .requiredOption("--title <title>", "Concise single-line task title (<= 80 cp)")
+    .option("--title <title>", "Concise single-line task title (<= 80 cp)")
+    .option("--summary <text>", "Alias for --description")
     .option("--description <text>", "Concise goal summary (<= 300 cp)")
     .option("--slug <slug>", "Optional directory slug")
     .option("--priority <P0-P4>", "Task priority", "P2")
@@ -467,11 +476,15 @@ function detectPreselectedHosts(repoRoot: string): Set<HostId> {
     .option("--hold <reason>", "Initial external hold_reason (<= 150 cp)")
     .option("--owner <owner>", "Initial owner (marks in_progress)")
     .option("--bind <session>", "Bind new task to session key")
-    .action(async function (this: Command, opts) {
+    .action(async function (this: Command, positional: string | undefined, opts) {
       const paths = requireProjectRoot(getCwd(this));
+      const title = oneOf("[title], --title", positional, opts.title);
+      if (!title?.trim()) {
+        throw new ValidationError("Provide a task title as [title] or --title <title>.", { field: "title" });
+      }
       const res = await createTask(paths, {
-        title: opts.title,
-        description: opts.description,
+        title,
+        description: oneOf("--description, --summary", opts.description, opts.summary),
         slug: opts.slug,
         priority: opts.priority as TaskPriority,
         parent: opts.parent,
@@ -499,12 +512,18 @@ function detectPreselectedHosts(repoRoot: string): Set<HostId> {
     .option("--status <status>", "New status (pending|in_progress|pending_review)")
     .option("--priority <P0-P4>", "New priority")
     .option("--parent <id>", "New parent task ID (or 'none' to clear)")
-    .option("--summary <text>", "Progress summary (<= 200 cp)")
+    .option("--summary <text>", "Progress summary (<= 280 cp)")
+    .option("--progress <text>", "Alias for --summary")
+    .option("--next-action <text>", "Alias for --next")
     .option("--next <text>", "Next action (<= 150 cp)")
     .option("--hold <reason>", "Set external hold_reason (<= 150 cp)")
     .option("--clear-hold", "Clear external hold_reason")
     .option("--verification-state <state>", "unverified|partial|verified|waived")
-    .option("--verification-summary <text>", "Observed verification summary (<= 200 cp)")
+    .option("--verification-summary <text>", "Observed verification summary (<= 280 cp)")
+    .option("--set-evidence <ref>", "Replace evidence references (repeatable)", collectValues)
+    .option("--clear-evidence", "Clear evidence references")
+    .option("--set-docs <path>", "Replace linked document paths (repeatable)", collectValues)
+    .option("--clear-docs", "Clear document links without deleting files")
     .option("--add-evidence <ref>", "Append evidence path/receipt (repeatable)", collectValues, [])
     .option("--add-doc <path>", "Append linked doc path (repeatable)", collectValues, [])
     .option("--add-tag <tag>", "Append tag (repeatable)", collectValues, [])
@@ -521,13 +540,15 @@ function detectPreselectedHosts(repoRoot: string): Set<HostId> {
         status: opts.status as TaskStatus | undefined,
         priority: opts.priority as TaskPriority | undefined,
         parent,
-        progressSummary: opts.summary,
-        nextAction: opts.next,
+        progressSummary: oneOf("--summary, --progress", opts.summary, opts.progress),
+        nextAction: oneOf("--next, --next-action", opts.next, opts.nextAction),
         holdReason,
         verificationState: opts.verificationState as VerificationState | undefined,
         verificationSummary: opts.verificationSummary,
         addEvidence: opts.addEvidence,
+        setEvidence: oneOf("--set-evidence, --clear-evidence", opts.setEvidence, opts.clearEvidence ? [] : undefined),
         addDocs: opts.addDoc,
+        setDocs: oneOf("--set-docs, --clear-docs", opts.setDocs, opts.clearDocs ? [] : undefined),
         addTags: opts.addTag,
         removeTags: opts.rmTag,
         expectedRev: parseOptionalInt(opts.expectedRev, "expected-rev"),
@@ -595,7 +616,9 @@ function detectPreselectedHosts(repoRoot: string): Set<HostId> {
     .command("done <id>")
     .description("Mark a task completed (requires verification evidence or explicit waiver)")
     .option("--evidence <ref>", "Verification evidence path or receipt (repeatable)", collectValues, [])
-    .option("--verification-summary <text>", "Observed verification summary (<= 200 cp)")
+    .option("--verification-summary <text>", "Observed verification summary (<= 280 cp)")
+    .option("--summary <text>", "Alias for --verification-summary")
+    .option("--verification <text>", "Alias for --verification-summary")
     .option("--waive-verification <reason>", "Explicitly waive verification with reason")
     .option("--ignore-deps", "Allow completion even with uncompleted dependencies")
     .option("--expected-rev <n>", "Optimistic concurrency rev check")
@@ -603,7 +626,10 @@ function detectPreselectedHosts(repoRoot: string): Set<HostId> {
       const paths = requireProjectRoot(getCwd(this));
       const res = await completeTask(paths, id, {
         evidence: opts.evidence,
-        verificationSummary: opts.verificationSummary,
+        verificationSummary: oneOf(
+          "--verification-summary, --summary, --verification",
+          opts.verificationSummary, opts.summary, opts.verification,
+        ),
         waiveVerification: opts.waiveVerification,
         ignoreDeps: Boolean(opts.ignoreDeps),
         expectedRev: parseOptionalInt(opts.expectedRev, "expected-rev"),
@@ -619,7 +645,7 @@ function detectPreselectedHosts(repoRoot: string): Set<HostId> {
   taskCmd
     .command("cancel <id>")
     .description("Cancel a task with a recorded reason")
-    .requiredOption("--reason <text>", "Cancellation reason (<= 200 cp)")
+    .requiredOption("--reason <text>", "Cancellation reason (<= 280 cp)")
     .option("--expected-rev <n>", "Optimistic concurrency rev check")
     .action(async function (this: Command, id: string, opts) {
       const paths = requireProjectRoot(getCwd(this));
@@ -638,7 +664,7 @@ function detectPreselectedHosts(repoRoot: string): Set<HostId> {
   taskCmd
     .command("reopen <id>")
     .description("Reopen a completed or cancelled task")
-    .requiredOption("--reason <text>", "Reason for reopening (<= 200 cp)")
+    .requiredOption("--reason <text>", "Reason for reopening (<= 280 cp)")
     .option("--expected-rev <n>", "Optimistic concurrency rev check")
     .action(async function (this: Command, id: string, opts) {
       const paths = requireProjectRoot(getCwd(this));

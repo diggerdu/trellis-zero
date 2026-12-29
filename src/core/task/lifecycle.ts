@@ -138,6 +138,10 @@ export function applyRelease(
   };
 }
 
+export function hasVerification(evidence: string[] = [], summary = ""): boolean {
+  return Boolean(summary.trim()) || evidence.some((ref) => Boolean(ref.trim()));
+}
+
 export interface DoneOptions {
   evidence?: string[];
   verificationSummary?: string;
@@ -169,9 +173,10 @@ export function applyDone(
     new Set([...task.verification.evidence, ...(opts.evidence ?? [])]),
   );
 
-  const hasNewEvidence = (opts.evidence && opts.evidence.length > 0) || Boolean(opts.verificationSummary);
-  const alreadyVerified = task.verification.state === "verified";
-  const waived = Boolean(opts.waiveVerification);
+  const hasNewEvidence = hasVerification(opts.evidence, opts.verificationSummary);
+  const alreadyVerified = task.verification.state === "verified" &&
+    hasVerification(mergedEvidence, opts.verificationSummary ?? task.verification.summary);
+  const waived = Boolean(opts.waiveVerification?.trim());
 
   if (!hasNewEvidence && !alreadyVerified && !waived) {
     throw new ValidationError(

@@ -105,6 +105,7 @@ description: "Track, claim, execute, resume, verify, and hand off trellis-zero t
    - If blocked externally (missing sample, credentials, user review), set \`--hold "<what is missing & what permits resuming>"\`.
 4. **Verify with real evidence**:
    - Never treat "code changed" as "verified".
+   - At 8 evidence refs, consolidate receipts in \`findings.md\` and replace the list with \`trellis-zero task update <id> --set-evidence <ref> --expected-rev <rev>\` (repeat for each ref to keep).
    - Complete a task only via \`trellis-zero task done <id> --evidence "<path-or-receipt>" --verification-summary "<observed result>"\` (or \`--waive-verification "<reason>"\` for pure non-verifiable docs).
    - If part of the work is unverified or requires user review, set \`--status pending_review\` and report exact gaps.
 `,

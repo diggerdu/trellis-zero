@@ -15,6 +15,7 @@ import {
   applyRelease,
   assertExpectedRev,
   assertStatusTransition,
+  hasVerification,
 } from "../core/task/lifecycle.js";
 import { executeTaskWrite } from "../core/task/pipeline.js";
 import {
@@ -167,7 +168,9 @@ export interface UpdateTaskInput {
   verificationState?: VerificationState;
   verificationSummary?: string;
   addEvidence?: string[];
+  setEvidence?: string[];
   addDocs?: string[];
+  setDocs?: string[];
   addTags?: string[];
   removeTags?: string[];
   expectedRev?: number;
@@ -215,10 +218,19 @@ export async function updateTask(
       for (const t of input.addTags ?? []) nextTags.add(t);
       for (const t of input.removeTags ?? []) nextTags.delete(t);
 
-      const nextEvidence = Array.from(
-        new Set([...current.task.verification.evidence, ...(input.addEvidence ?? [])]),
-      );
-      const nextDocs = Array.from(new Set([...current.task.docs, ...(input.addDocs ?? [])]));
+      if (input.setEvidence && input.addEvidence?.length) {
+        throw new ValidationError("Cannot combine --add-evidence with --set-evidence or --clear-evidence.");
+      }
+      if (input.setDocs && input.addDocs?.length) {
+        throw new ValidationError("Cannot combine --add-doc with --set-docs or --clear-docs.");
+      }
+      const nextEvidence = [...new Set(
+        input.setEvidence ?? [...current.task.verification.evidence, ...(input.addEvidence ?? [])],
+      )];
+      const nextDocs = [...new Set(input.setDocs ?? [...current.task.docs, ...(input.addDocs ?? [])])];
+      if (nextStatus === "completed" && current.task.verification.evidence.some((ref) => !nextEvidence.includes(ref))) {
+        throw new ValidationError("Reopen the completed task before removing verification evidence.");
+      }
 
       const next: TaskRecord = {
         ...current.task,
@@ -242,6 +254,12 @@ export async function updateTask(
         docs: nextDocs,
         updated_at: nowIso,
       };
+      if (next.verification.state === "verified" && !hasVerification(nextEvidence, next.verification.summary)) {
+        throw new ValidationError("Verified tasks require evidence or a verification summary.", {
+          field: "verification",
+          hint: "Supply --verification-summary or set --verification-state unverified when clearing evidence.",
+        }, "VERIFICATION_REQUIRED");
+      }
 
       return {
         targetDirRel: current.dir_rel,

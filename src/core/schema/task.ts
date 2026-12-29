@@ -77,6 +77,11 @@ function validateUniqueArray(field: string, items: string[], maxItems: number): 
       actual: items.length,
       limit: maxItems,
       unit: "items",
+      hint: field === "verification.evidence"
+        ? "Consolidate receipts in findings.md, then use task update <id> --set-evidence <ref> (repeatable)."
+        : field === "docs"
+          ? "Use task update <id> --set-docs <path> (repeatable) to replace document links."
+          : undefined,
     });
   }
   const seen = new Set<string>();
@@ -146,6 +151,7 @@ export function validateTaskRecord(
   }
   assertCodePoints("verification.summary", rec.verification.summary, limits.taskVerificationSummaryCp, {
     singleLine: false,
+    hint: "Keep the observed result here; move detailed verification logs to findings.md.",
   });
 
   if (rec.parent === rec.id) {

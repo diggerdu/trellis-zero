@@ -33,11 +33,11 @@ export interface FieldLimits {
 export const HARD_LIMITS: Readonly<FieldLimits> = Object.freeze({
   taskTitleCp: 80,
   taskDescriptionCp: 300,
-  taskProgressSummaryCp: 200,
+  taskProgressSummaryCp: 280,
   taskNextActionCp: 150,
   taskHoldReasonCp: 150,
   taskOwnerCp: 48,
-  taskVerificationSummaryCp: 200,
+  taskVerificationSummaryCp: 280,
   taskEvidenceMaxItems: 8,
   taskEvidenceItemCp: 160,
   taskDependsOnMaxItems: 20,

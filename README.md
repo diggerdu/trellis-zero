@@ -71,7 +71,7 @@ tro context                                      # Project brief + unfinished DA
 tro project set --focus "Complete CSV & JSON export verification"
 
 # Structured tasks (all JSON writes validated at write time)
-tro task create --title "Export CSV reports" --priority P1
+tro task create "Export CSV reports" --summary "Export monthly totals" --priority P1
 tro task create --title "Export JSON reports" --priority P1 --hold "Waiting for JSON sample"
 tro task create --title "Run CSV analytics" --depends-on t-a3f8c1
 
@@ -95,6 +95,10 @@ tro refresh --dry-run
 tro migrate --dry-run
 tro migrate --yes
 ```
+
+Task titles also accept `--title`. On create, `--summary` means `--description`; on update, `--progress` and `--next-action` alias `--summary` and `--next`; on done, `--summary` and `--verification` alias `--verification-summary`. Progress and verification summaries allow 280 Unicode code points each, still subject to the 4 KiB record cap and stricter workspace limits.
+
+When references fill up, consolidate receipts in `findings.md`. Use `tro task update <id> --set-evidence <ref> --expected-rev <rev>` or `--set-docs <path>`, repeating the option for **every** reference to keep. `--clear-evidence` and `--clear-docs` remove links, not files. Don't mix append, replace and clear for the same list. Reopen a completed task before removing evidence.
 
 Every command supports `--json` with a consistent `{ ok, data, error, warnings }` envelope and deterministic exit codes (`0` OK, `1` general error, `2` validation/limit/cycle error, `3` concurrency/rev/claim conflict, `4` hook re-entrancy blocked, `5` pre-write hook rejected).
 
