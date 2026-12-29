@@ -97,7 +97,7 @@ function buildProjectSection(
     return lines.join("\n");
   }
   if (!project) {
-    lines.push("Project brief not configured yet. Read README.md or run `trellis-zero project set`.");
+    lines.push("Project brief not configured yet. Run `trellis-zero project set`.");
     return lines.join("\n");
   }
   lines.push(`${project.name}: ${clipInline(project.summary, 240)}`);

@@ -69,6 +69,18 @@ function isValidCatalogTarget(repoRoot: string, rawTarget: string): string | nul
   }
 }
 
+const indexHeader = `# Knowledge Catalog
+
+Add concise links for documents that agents should discover at session start (one per line):
+
+`;
+const readmeBullet = "- `README.md` — Project overview and quick start";
+
+export function renderDefaultIndexMd(repoRoot: string): string {
+  const example = isValidCatalogTarget(repoRoot, "README.md") ? readmeBullet : `<!-- ${readmeBullet} -->`;
+  return `${indexHeader}${example}\n`;
+}
+
 function parseBulletEntry(body: string): { target: string; reason: string } | null {
   const linkMatch = /^\[([^\]]+)\]\((.+)\)$/.exec(body);
   if (linkMatch) {
@@ -150,6 +162,7 @@ export function buildKnowledgeCatalog(
         fs.closeSync(fd);
       }
 
+      const legacySeed = !partialIndex && raw === indexHeader + readmeBullet + "\n";
       const invalidLines: number[] = [];
       const lines = raw.split(/\r?\n/);
       for (let i = 0; i < lines.length; i++) {
@@ -163,6 +176,8 @@ export function buildKnowledgeCatalog(
         }
         const validPath = isValidCatalogTarget(paths.repoRoot, parsed.target);
         if (!validPath) {
+          // Older workspaces seeded this exact file even without a README. Never rewrite user Markdown.
+          if (legacySeed && !fs.existsSync(path.join(paths.repoRoot, "README.md"))) continue;
           invalidLines.push(i + 1);
           continue;
         }

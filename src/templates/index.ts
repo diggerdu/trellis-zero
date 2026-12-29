@@ -46,15 +46,6 @@ export function renderTrellisGitignore(): string {
 `;
 }
 
-export function renderDefaultIndexMd(): string {
-  return `# Knowledge Catalog
-
-Add concise links for documents that agents should discover at session start (one per line):
-
-- \`README.md\` — Project overview and quick start
-`;
-}
-
 export interface SkillTemplate {
   name: string;
   content: string;

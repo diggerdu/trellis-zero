@@ -25,6 +25,7 @@ function task(status: number, ...args: string[]) {
 describe("task CLI", () => {
   it("accepts shorthand without silently choosing between conflicting inputs", () => {
     task(2, "create");
+    task(2, "create", "Unquoted", "title");
     task(2, "create", "A", "--title", "B");
     const { task: created } = task(0, "create", "Export", "--summary", "Monthly totals");
     expect(created).toMatchObject({ title: "Export", description: "Monthly totals" });
@@ -42,6 +43,23 @@ describe("task CLI", () => {
     expect(task(0, "done", other.id, "--summary", "Pass").task.verification.summary).toBe("Pass");
   });
 
+  it("filters terminal tasks at display time without archiving or losing records", () => {
+    const open = task(0, "create", "Open").task.id;
+    const done = task(0, "create", "Done").task.id;
+    const cancelled = task(0, "create", "Cancelled").task.id;
+    task(0, "done", done, "--evidence", "receipt");
+    task(0, "cancel", cancelled, "--reason", "Obsolete");
+    const ids = (...args: string[]) => task(0, "list", ...args).items
+      .map((item: { task: { id: string } }) => item.task.id).sort();
+    expect(ids()).toEqual([open]);
+    expect(ids("--status", "completed")).toEqual([done]);
+    expect(ids("--all")).toEqual([open, done, cancelled].sort());
+    task(0, "archive", cancelled);
+    expect(ids("--all")).toEqual([open, done].sort());
+    expect(ids("--include-archived")).toEqual([open, done, cancelled].sort());
+    expect(ids("--include-archived", "--status", "cancelled")).toEqual([cancelled]);
+  });
+
   it("replaces full lists atomically, preserves evidence gates and never deletes linked files", () => {
     const { task: created, dir_rel } = task(0, "create", "Audit");
     const { id } = created;
@@ -50,6 +68,7 @@ describe("task CLI", () => {
     expect(task(2, "update", id, "--add-evidence", "ninth").hint).toContain("--set-evidence");
     task(3, "update", id, "--clear-evidence", "--expected-rev", "1");
     task(2, "update", id, "--clear-evidence", "--set-evidence", "ref");
+    task(2, "update", id, "--set-evidence", "one", "two");
     task(2, "update", id, "--clear-docs", "--add-doc", "notes.md");
     task(2, "update", id, "--clear-evidence", "--set-docs", "../outside.md");
     expect(task(0, "show", id).node.task.verification.evidence).toHaveLength(8);

@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { installOrRefreshHosts } from "../adapters/hosts/index.js";
 import type { HostId } from "../adapters/hosts/shared.js";
+import { renderDefaultIndexMd } from "../core/context/catalog.js";
 import { createDefaultConfig, validateConfigRecord } from "../core/schema/config.js";
 import { HARD_LIMITS } from "../core/schema/limits.js";
 import { validateTaskRecord } from "../core/schema/task.js";
@@ -16,7 +17,7 @@ import {
   assertWithinTrellis,
   buildWorkspacePaths,
 } from "../infrastructure/fs/root.js";
-import { renderDefaultIndexMd, renderTrellisGitignore } from "../templates/index.js";
+import { renderTrellisGitignore } from "../templates/index.js";
 import { type ConvertedTaskPlan, convertLegacyTasks } from "./converters.js";
 import { detectLegacyArtifacts, type LegacyDetection } from "./detect.js";
 
@@ -139,7 +140,7 @@ export async function runMigrate(
       }
     }
     if (!fs.existsSync(paths.indexPath)) {
-      atomicWriteTrellisFileSync(paths.trellisDir, paths.indexPath, renderDefaultIndexMd());
+      atomicWriteTrellisFileSync(paths.trellisDir, paths.indexPath, renderDefaultIndexMd(paths.repoRoot));
     }
 
     // Import legacy .trellis/.developer (name=xxx) into .runtime/developer.json if valid

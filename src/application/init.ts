@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { renderDefaultIndexMd } from "../core/context/catalog.js";
 import { ValidationError } from "../core/errors.js";
 import { createDefaultConfig, validateConfigRecord } from "../core/schema/config.js";
 import { validateDeveloperName } from "../core/schema/session.js";
@@ -24,10 +25,7 @@ import {
   buildWorkspacePaths,
   type WorkspacePaths,
 } from "../infrastructure/fs/root.js";
-import {
-  renderDefaultIndexMd,
-  renderTrellisGitignore,
-} from "../templates/index.js";
+import { renderTrellisGitignore } from "../templates/index.js";
 
 export interface InitOptions {
   hosts?: HostId[];
@@ -121,7 +119,7 @@ export async function initWorkspace(
 
     // Write default index.md only if absent
     if (!fs.existsSync(paths.indexPath)) {
-      atomicWriteTrellisFileSync(paths.trellisDir, paths.indexPath, renderDefaultIndexMd());
+      atomicWriteTrellisFileSync(paths.trellisDir, paths.indexPath, renderDefaultIndexMd(paths.repoRoot));
       writtenFiles.push(".trellis/index.md");
     }
 

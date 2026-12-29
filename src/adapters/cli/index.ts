@@ -458,7 +458,9 @@ function detectPreselectedHosts(repoRoot: string): Set<HostId> {
     });
 
   // ---- task ----
-  const taskCmd = program.command("task").description("Structured DAG task management");
+  const taskCmd = program.command("task")
+    .description("Structured DAG task management")
+    .allowExcessArguments(false);
 
   taskCmd
     .command("create [title]")
@@ -697,12 +699,13 @@ function detectPreselectedHosts(repoRoot: string): Set<HostId> {
 
   taskCmd
     .command("list")
-    .description("List tasks with DAG-derived effective states")
+    .description("List unfinished tasks by default; --status selects any persisted or derived state")
+    .option("--all", "Include completed and cancelled tasks (excluding archives)")
     .option("--status <state>", "Filter by persisted status or derived effective_state")
     .option("--owner <owner>", "Filter by owner")
     .option("--mine", "Filter by local developer identity (-u / TRELLIS_ZERO_USER)")
     .option("--tag <tag>", "Filter by tag")
-    .option("--include-archived", "Include archived tasks")
+    .option("--include-archived", "Include all tasks, even archived ones")
     .action(async function (this: Command, opts) {
       const paths = requireProjectRoot(getCwd(this));
       let ownerFilter: string | undefined = opts.owner;
@@ -721,9 +724,9 @@ function detectPreselectedHosts(repoRoot: string): Set<HostId> {
         owner: ownerFilter,
         tag: opts.tag,
         includeArchived: Boolean(opts.includeArchived),
+        unfinishedOnly: !opts.all && !opts.includeArchived,
       });
       emitResult(isJson(this), res, () => {
-        if (res.items.length === 0) return "(no matching tasks)";
         const lines = res.items.map((n) => {
           const t = n.task;
           const extra =
@@ -734,6 +737,7 @@ function detectPreselectedHosts(repoRoot: string): Set<HostId> {
                 : "";
           return `${t.id} [${t.priority}] (${n.effective_state}) ${t.title}${extra}`;
         });
+        if (!lines.length) lines.push("(no matching tasks)");
         if (res.corrupt.length > 0) {
           lines.push(`[!] ${res.corrupt.length} corrupt task file(s); run \`trellis-zero doctor\`.`);
         }

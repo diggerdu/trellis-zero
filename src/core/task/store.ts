@@ -215,7 +215,7 @@ export function resolveTaskOrThrow(
 
   throw new NotFoundError("TASK_NOT_FOUND", `Task "${clean}" not found.`, {
     field: "id",
-    hint: "Run `trellis-zero task list` to see available tasks.",
+    hint: "Run `trellis-zero task list --include-archived` to see all tasks.",
   });
 }
 

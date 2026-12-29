@@ -61,7 +61,7 @@ tro context
 
 Pi keeps the initial workspace snapshot stable for the session. When a write changes the visible context, the next prompt gets a hidden conversation update instead of a rewritten system prompt. Compaction triggers a fresh snapshot even during a tool loop. Git details are opt-in for new workspaces (`context.include_git` in `.trellis/config.json`).
 
-After upgrading the CLI, run `tro refresh --dry-run`, then `tro refresh` in each existing workspace and reload Pi to update the generated extension. Existing explicit Git settings are preserved.
+After upgrading the CLI, run `tro refresh --dry-run`, then `tro refresh` in each existing workspace and reload Pi to update the generated extension. Existing explicit Git settings are preserved. Upgrade all clients sharing a workspace before writing summaries over 200 code points: older versions reject those records.
 
 ## Essential Commands
 
@@ -74,6 +74,12 @@ tro project set --focus "Complete CSV & JSON export verification"
 tro task create "Export CSV reports" --summary "Export monthly totals" --priority P1
 tro task create --title "Export JSON reports" --priority P1 --hold "Waiting for JSON sample"
 tro task create --title "Run CSV analytics" --depends-on t-a3f8c1
+
+# Task visibility (also applies to --json; no automatic archiving)
+tro task list                                    # Unfinished tasks
+tro task list --all                              # All non-archived tasks, including completed and cancelled
+tro task list --status completed                 # Explicit status overrides the unfinished default
+tro task list --include-archived                  # Include archived records too
 
 # Multi-agent safe scheduling & coordination
 tro task ready                                   # Unblocked, unclaimed tasks

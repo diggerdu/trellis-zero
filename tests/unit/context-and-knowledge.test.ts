@@ -6,6 +6,7 @@ import { getProjectContext } from "../../src/application/context.js";
 import { initWorkspace } from "../../src/application/init.js";
 import { readKnowledgeRefs, recallKnowledge } from "../../src/application/knowledge.js";
 import { completeTask, createTask } from "../../src/application/task.js";
+import { buildKnowledgeCatalog } from "../../src/core/context/catalog.js";
 import { buildWorkspacePaths } from "../../src/infrastructure/fs/root.js";
 
 const tmpDirs: string[] = [];
@@ -73,6 +74,29 @@ describe("Bounded L0 context builder and zero-embedding repository lexical recal
     const recovery = await getProjectContext(paths, { compact: true, maxChars: 800 });
     expect(recovery.text).toContain("Context was compacted");
     expect(recovery.chars).toBeLessThanOrEqual(800);
+  });
+
+  it("seeds only real README links and leaves old and edited catalogs untouched", async () => {
+    const bare = makeTempWorkspace();
+    await initWorkspace(bare);
+    const paths = buildWorkspacePaths(bare);
+    expect(fs.readFileSync(paths.indexPath, "utf8")).toContain("<!-- - `README.md`");
+    expect(buildKnowledgeCatalog(paths)).toMatchObject({ entries: [], notices: [] });
+
+    const repo = makeTempWorkspace();
+    fs.writeFileSync(path.join(repo, "README.md"), "# Project");
+    await initWorkspace(repo);
+    const withReadme = buildWorkspacePaths(repo);
+    expect(buildKnowledgeCatalog(withReadme).entries.map((e) => e.path)).toEqual(["README.md"]);
+
+    const seed = fs.readFileSync(withReadme.indexPath, "utf8");
+    fs.writeFileSync(paths.indexPath, seed);
+    expect(buildKnowledgeCatalog(paths)).toMatchObject({ entries: [], notices: [] });
+    expect(fs.readFileSync(paths.indexPath, "utf8")).toBe(seed);
+    fs.appendFileSync(paths.indexPath, "\nCustom notes\n");
+    await initWorkspace(bare);
+    expect(buildKnowledgeCatalog(paths).notices[0]).toContain("lines 5");
+    expect(fs.readFileSync(paths.indexPath, "utf8")).toContain("Custom notes");
   });
 
   it("ranks unspaced Chinese queries, exact identifiers, superseded_by successors, and detects ref drift", async () => {

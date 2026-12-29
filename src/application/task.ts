@@ -688,12 +688,15 @@ export function listTasks(
     owner?: string;
     tag?: string;
     includeArchived?: boolean;
+    unfinishedOnly?: boolean;
   } = {},
 ): { items: TaskNodeView[]; corrupt: TaskGraphView["corrupt"]; cycles: string[][] } {
   const graph = getTaskGraphSnapshot(paths);
   let pool = filters.includeArchived ? [...graph.active, ...graph.archived] : [...graph.active];
   if (filters.status) {
     pool = pool.filter((n) => n.effective_state === filters.status || n.task.status === filters.status);
+  } else if (filters.unfinishedOnly) {
+    pool = pool.filter((n) => n.task.status !== "completed" && n.task.status !== "cancelled");
   }
   if (filters.owner) {
     pool = pool.filter((n) => n.task.owner === filters.owner);
